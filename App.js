@@ -111,7 +111,25 @@ export default function App() {
     if (value && !busy) askAI(value);
   };
 
-  const chooseImage = async () => {
+  const chooseImage = () => Alert.alert("Share an image", "Choose where to get your image from.", [
+    { text: "Camera", onPress: captureImage },
+    { text: "Gallery", onPress: pickImage },
+    { text: "Cancel", style: "cancel" }
+  ]);
+
+  const captureImage = async () => {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert("Permission needed", "Allow camera access to take a photo for Ms ZXH.");
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({ base64: true, quality: 0.75 });
+    if (!result.canceled && result.assets?.[0]?.base64) {
+      askAI("Describe this photo and help me understand it.", result.assets[0].base64);
+    }
+  };
+
+  const pickImage = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       Alert.alert("Permission needed", "Allow photo access to share an image with Ms ZXH.");
