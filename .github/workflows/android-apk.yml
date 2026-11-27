@@ -26,8 +26,12 @@ jobs:
           java-version: '17'
       - name: Install dependencies
         run: npm install
+      - name: Align Expo SDK native dependencies
+        run: |
+          npx expo install --fix
+          npm install
       - name: Generate Android project
-        run: npx expo prebuild --platform android --non-interactive
+        run: CI=1 npx expo prebuild --platform android
       - name: Pin compatible Gradle version
         working-directory: android
         run: |
