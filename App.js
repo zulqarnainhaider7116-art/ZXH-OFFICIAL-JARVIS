@@ -156,6 +156,7 @@ export default function App() {
           <Text style={styles.online}>✦ AI ASSISTANT  ·  COMPANION</Text>
         </View>
         <TouchableOpacity onPress={() => setShowSettings(v => !v)} style={styles.headerButton}><Text style={styles.headerIcon}>⚙</Text></TouchableOpacity>
+        {speaking ? <TouchableOpacity onPress={() => { Speech.stop(); setSpeaking(false); }} style={styles.headerButton}><Text style={styles.headerIcon}>■</Text></TouchableOpacity> : null}
         <TouchableOpacity onPress={clearChat} style={styles.headerButton}><Text style={styles.headerIcon}>⌫</Text></TouchableOpacity>
       </View>
 
@@ -175,6 +176,18 @@ export default function App() {
             <Text style={styles.heroEyebrow}>YOUR PERSONAL AI</Text>
             <Text style={styles.heroTitle}>Think. Talk.{"\n"}Create with Ms ZXH.</Text>
             <Text style={styles.heroSub}>A smarter everyday companion, powered by AI.</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickActions}>
+              {[
+                { label: "✦ Explain anything", prompt: "Explain a topic clearly with a simple example." },
+                { label: "⌘ Write code", prompt: "Help me write clean, working code. Ask only if essential details are missing." },
+                { label: "♡ Just talk", prompt: "Let's have a warm, natural conversation. Ask me how my day is going." },
+                { label: "▤ Make a plan", prompt: "Help me create a practical step-by-step plan for my goal." }
+              ].map(action => (
+                <TouchableOpacity key={action.label} style={styles.quickChip} disabled={busy} onPress={() => askAI(action.prompt)}>
+                  <Text style={styles.quickChipText}>{action.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
           </View>
           <FlatList
             ref={listRef}
@@ -216,6 +229,9 @@ const styles = StyleSheet.create({
   heroEyebrow: { color: "#BD6095", fontSize: 10, fontWeight: "900", letterSpacing: 2 },
   heroTitle: { color: "#29212B", fontSize: 30, lineHeight: 35, fontWeight: "900", marginTop: 6 },
   heroSub: { color: "#827681", fontSize: 12, marginTop: 6 },
+  quickActions: { gap: 8, paddingTop: 14, paddingBottom: 3 },
+  quickChip: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 14, backgroundColor: "#FCEAF3", borderWidth: 1, borderColor: "#F2D9E7" },
+  quickChipText: { color: "#A64C7D", fontSize: 11, fontWeight: "800" },
   chatList: { paddingHorizontal: 15, paddingTop: 8, paddingBottom: 18, flexGrow: 1 },
   message: { maxWidth: "88%", padding: 14, borderRadius: 19, marginBottom: 11 },
   aiMessage: { alignSelf: "flex-start", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#F1E4EC", borderBottomLeftRadius: 6 },
