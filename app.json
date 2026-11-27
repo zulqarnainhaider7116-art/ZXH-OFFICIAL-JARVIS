@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Ms ZXH",
+    "slug": "ZXH-JARVIS",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.zxhofficial.mszxh",
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.INTERNET"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#FFF2F8"
+      }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Ms ZXH needs photo access so she can understand images you share.",
+          "cameraPermission": "Ms ZXH needs camera access for visual assistance."
+        }
+      ]
+    ],
+    "extra": {
+      "brand": "ZXH OFFICIAL",
+      "developer": "ZULQARNAIN X HAIDER"
+    }
+  }
+}
