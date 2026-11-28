@@ -313,8 +313,8 @@ class VoiceService {
     isSpeaking.value = true;
 
     try {
-      final hasUrduScript = RegExp(r'[\\u0600-\\u06FF]').hasMatch(clean);
-      final hasHindiScript = RegExp(r'[\\u0900-\\u097F]').hasMatch(clean);
+      final hasUrduScript = RegExp(r'[\u0600-\u06FF]').hasMatch(clean);
+      final hasHindiScript = RegExp(r'[\u0900-\u097F]').hasMatch(clean);
 
       // Neural English voice is not suitable for Urdu/Hindi script. Use the
       // device's matching local speech voice when those scripts are detected.
