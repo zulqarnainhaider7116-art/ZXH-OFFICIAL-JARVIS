@@ -36,6 +36,16 @@ class SettingsService extends ChangeNotifier {
     if (_prefs?.getBool('ai_use_system_prompt') != true) {
       await _prefs?.setBool('ai_use_system_prompt', true);
     }
+    // Automatically migrate retired Gemini IDs stored on existing installs.
+    if (_prefs?.getString('ai_provider') == 'gemini') {
+      final oldModel = _prefs?.getString('ai_model') ?? '';
+      if (oldModel == 'gemini-2.0-flash' || oldModel == 'models/gemini-2.0-flash') {
+        await _prefs?.setString('ai_model', 'gemini-3.8-flash');
+      }
+    }
+    if (_prefs?.getBool('ai_use_system_prompt') != true) {
+      await _prefs?.setBool('ai_use_system_prompt', true);
+    }
   }
 
   // ------------------------------------------------------------------
