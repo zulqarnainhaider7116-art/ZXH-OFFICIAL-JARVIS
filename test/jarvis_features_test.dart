@@ -477,7 +477,7 @@ void main() {
     test('Permission Manager Service initializes required categories', () {
       final manager = PermissionManagerService.instance;
       expect(manager.permissions, isNotNull);
-      expect(AppPermissionType.values.length, 8);
+      expect(AppPermissionType.values.length, 12);
     });
   });
 
