@@ -137,9 +137,6 @@ jobs:
           original = p.read_text()
           p.write_text("# MS ZXH - ZXH OFFICIAL\\n\\n**Powered by ZXH OFFICIAL**\\n\\n**Developer: ZULQARNAIN X HAIDER**\\n\\n" + original)
           PY
-          git add -A
-          git -c user.name="ZXH OFFICIAL Bot" -c user.email="actions@users.noreply.github.com" commit -m "Import Jarvis Flutter source and apply Ms ZXH branding" || true
-          git push origin HEAD:flutter-ms-zxh
 
       - name: Set up Java
         uses: actions/setup-java@v4
