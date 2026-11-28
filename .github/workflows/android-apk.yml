@@ -32,10 +32,6 @@ jobs:
           npm install
       - name: Generate Android project
         run: CI=1 npx expo prebuild --platform android
-      - name: Pin compatible Gradle version
-        working-directory: android
-        run: |
-          sed -i 's#gradle-[0-9.]*-all.zip#gradle-8.14.3-bin.zip#; s#gradle-[0-9.]*-bin.zip#gradle-8.14.3-bin.zip#' gradle/wrapper/gradle-wrapper.properties
       - name: Build release APK
         working-directory: android
         run: |
