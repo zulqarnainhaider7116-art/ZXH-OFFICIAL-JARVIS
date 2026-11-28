@@ -1,10 +1,4 @@
-# MS ZXH - ZXH OFFICIAL
-
-**Powered by ZXH OFFICIAL**
-
-**Developer: ZULQARNAIN X HAIDER**
-
-<div align="center">
+# MS ZXH - ZXH OFFICIAL\n\n**Powered by ZXH OFFICIAL**\n\n**Developer: ZULQARNAIN X HAIDER**\n\n<div align="center">
 
 # ⚡ J.A.R.V.I.S. (PrivateAgent)
 
