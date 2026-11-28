@@ -1,0 +1,98 @@
+name: Ms ZXH Flutter Android Build
+
+on:
+  push:
+    branches:
+      - flutter-ms-zxh
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout ZXH project
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Import upstream Jarvis Flutter source
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/AbuZar-Ansarii/Jarvis.git /tmp/jarvis-upstream
+          rsync -a --delete --exclude='.git/' --exclude='.github/' /tmp/jarvis-upstream/ ./
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace(path, pairs):
+              p = Path(path)
+              s = p.read_text()
+              for old, new in pairs:
+                  s = s.replace(old, new)
+              p.write_text(s)
+
+          replace('android/app/build.gradle.kts', [
+              ('applicationId = "com.privateagent.private_agent"', 'applicationId = "com.zxhofficial.mszxh"')
+          ])
+          replace('android/app/src/main/AndroidManifest.xml', [
+              ('android:label="JARVIS"', 'android:label="Ms ZXH"')
+          ])
+          replace('android/app/src/main/res/values/strings.xml', [
+              ('PrivateAgent', 'Ms ZXH')
+          ])
+          replace('lib/app.dart', [
+              ("title: 'PrivateAgent'", "title: 'Ms ZXH'")
+          ])
+          replace('lib/services/personality_service.dart', [
+              ('Elite British AI created by Abuzar — calm authority', 'ZXH OFFICIAL AI companion — calm authority'),
+              ('You are Jarvis, the quintessential elite British AI created and built by Abuzar (also known as Abuzar Ansari). ', 'You are Ms ZXH, the official AI companion built by ZULQARNAIN X HAIDER under ZXH OFFICIAL. '),
+              ('Whenever anyone asks who built or created you, you proudly, naturally, and warmly answer that you were built and created by Abuzar. ', 'Whenever anyone asks who built or created you, answer that you were built by ZULQARNAIN X HAIDER, ZXH OFFICIAL. '),
+              ('Never refer to Tony Stark as your creator. ', ''),
+              ('Abuzar is your creator and builder, while the person talking to you is the current operator.', 'ZULQARNAIN X HAIDER is your creator and builder, while the person talking to you is the current operator.'),
+              ('Elite British AI created by Abuzar', 'ZXH OFFICIAL AI companion')
+          ])
+          p = Path('README.md')
+          original = p.read_text()
+          p.write_text("""# MS ZXH — ZXH OFFICIAL
+
+**Powered by ZXH OFFICIAL**  
+**Developer: ZULQARNAIN X HAIDER**
+
+This project rebuilds the Android assistant as **Ms ZXH**, using the upstream Flutter Jarvis project as its technical foundation. The upstream source and its MIT license are retained; original author attribution remains in the source documentation.
+
+---
+
+""" + original)
+          PY
+          git add -A
+          git -c user.name="ZXH OFFICIAL Bot" -c user.email="actions@users.noreply.github.com" commit -m "Rebuild Ms ZXH on Flutter Jarvis engine"
+          git push origin HEAD:flutter-ms-zxh
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Build Ms ZXH release APK
+        run: flutter build apk --release
+
+      - name: Upload Ms ZXH APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ms-ZXH-Flutter-Android-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
