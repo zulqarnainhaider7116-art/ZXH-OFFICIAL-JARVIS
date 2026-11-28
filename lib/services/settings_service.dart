@@ -36,15 +36,6 @@ class SettingsService extends ChangeNotifier {
     if (_prefs?.getBool('ai_use_system_prompt') != true) {
       await _prefs?.setBool('ai_use_system_prompt', true);
     }
-    // Migrate retired Gemini model IDs saved by earlier app versions.
-    if (_prefs?.getString('ai_provider') == 'gemini') {
-      final savedModel = _prefs?.getString('ai_model') ?? '';
-      if (savedModel == 'gemini-2.0-flash' ||
-          savedModel == 'models/gemini-2.0-flash' ||
-          savedModel == 'gemini-2.5-flash') {
-        await _prefs?.setString('ai_model', 'gemini-3.8-flash');
-      }
-    }
   }
 
   // ------------------------------------------------------------------
@@ -67,7 +58,7 @@ class SettingsService extends ChangeNotifier {
     'gemini': (
       label: 'Google Gemini',
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-      model: 'gemini-3.8-flash',
+      model: 'gemini-2.0-flash',
     ),
     'openrouter': (
       label: 'OpenRouter',
