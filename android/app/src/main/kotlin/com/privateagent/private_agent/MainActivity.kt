@@ -562,8 +562,8 @@ class MainActivity : FlutterActivity() {
 
         override fun onResults(results: Bundle?) {
             if (!isSpeechSessionActive) return
-            val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-            val best = matches?.firstOrNull { containsWakeWord(it) } ?: matches?.firstOrNull() ?: ""
+            val matches: ArrayList<String>? = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            val best: String = matches?.firstOrNull { candidate: String -> containsWakeWord(candidate) } ?: matches?.firstOrNull() ?: ""
             android.util.Log.i("JARVIS_VOICE", "onResults: best='$best', matches=$matches")
             if (best.isNotEmpty()) {
                 mainHandler.post {
@@ -597,8 +597,8 @@ class MainActivity : FlutterActivity() {
 
         override fun onPartialResults(partialResults: Bundle?) {
             if (!isSpeechSessionActive) return
-            val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-            val best = matches?.firstOrNull { containsWakeWord(it) } ?: matches?.firstOrNull() ?: ""
+            val matches: ArrayList<String>? = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            val best: String = matches?.firstOrNull { candidate: String -> containsWakeWord(candidate) } ?: matches?.firstOrNull() ?: ""
             if (best.isNotEmpty()) {
                 mainHandler.post {
                     speechChannel?.invokeMethod(
@@ -615,8 +615,8 @@ class MainActivity : FlutterActivity() {
 
         override fun onSegmentResults(segmentResults: Bundle) {
             if (!isSpeechSessionActive) return
-            val matches = segmentResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-            val best = matches?.firstOrNull { containsWakeWord(it) } ?: matches?.firstOrNull() ?: ""
+            val matches: ArrayList<String>? = segmentResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            val best: String = matches?.firstOrNull { candidate: String -> containsWakeWord(candidate) } ?: matches?.firstOrNull() ?: ""
             if (best.isNotEmpty()) {
                 mainHandler.post {
                     speechChannel?.invokeMethod(
