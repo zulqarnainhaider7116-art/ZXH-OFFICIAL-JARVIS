@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ms-zxh-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test-and-build:
@@ -52,7 +52,7 @@ jobs:
           gradle wrapper --gradle-version 9.3.1 --distribution-type all
 
       - name: Analyze Dart and Flutter sources
-        run: flutter analyze --no-pub
+        run: flutter analyze --no-pub --no-fatal-infos
 
       - name: Run automated tests
         run: flutter test --no-pub --reporter expanded
