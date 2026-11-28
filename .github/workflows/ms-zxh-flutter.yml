@@ -62,6 +62,12 @@ jobs:
           ])
           # Apply runtime fixes after importing upstream source (rsync above replaces local files).
           replace('lib/services/settings_service.dart', [
+              ("""    _prefs ??= await SharedPreferences.getInstance();""", """    _prefs ??= await SharedPreferences.getInstance();
+    // Stop previously saved hands-free mode from repeatedly restarting the mic.
+    if (_prefs?.getBool('jarvis_always_on') == true) {
+      await _prefs?.setBool('jarvis_always_on', false);
+    }"""),
+
               ("""    if (_prefs?.getBool('ai_use_system_prompt') != true) {
               await _prefs?.setBool('ai_use_system_prompt', true);
               }
@@ -101,7 +107,7 @@ jobs:
           replace('lib/widgets/chat_bubble.dart', [
               ("import '../models/chat_message.dart';", """import 'package:url_launcher/url_launcher.dart';
 
-          import '../models/chat_message.dart;'"""),
+          import '../models/chat_message.dart';"""),
               ("""                  styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(""", """                  onTapLink: (text, href, title) async {
                     if (href == null) return;
                     final uri = Uri.tryParse(href);
