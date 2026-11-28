@@ -32,6 +32,10 @@ class SettingsService extends ChangeNotifier {
 
   Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
+    // Prevent a stale hands-free preference from restarting the microphone loop.
+    if (_prefs?.getBool('jarvis_always_on') == true) {
+      await _prefs?.setBool('jarvis_always_on', false);
+    }
     // Ensure system prompt is enabled so models always receive the agent action grammar
     if (_prefs?.getBool('ai_use_system_prompt') != true) {
       await _prefs?.setBool('ai_use_system_prompt', true);
