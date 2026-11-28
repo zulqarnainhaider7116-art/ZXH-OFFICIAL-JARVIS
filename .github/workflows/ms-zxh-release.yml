@@ -40,10 +40,10 @@ jobs:
 
       # The supplied ZIP has gradle-wrapper.properties but omits gradlew and
       # gradle-wrapper.jar. Provision Gradle and generate the wrapper in CI.
-      - name: Set up Gradle 9.1.0
+      - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.1.0'
+          gradle-version: '9.3.1'
 
       - name: Generate missing Gradle wrapper
         working-directory: android
