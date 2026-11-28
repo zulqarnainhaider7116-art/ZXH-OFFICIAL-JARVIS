@@ -24,6 +24,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _baseUrlController;
   late final TextEditingController _apiKeyController;
   late final TextEditingController _modelController;
+  late final TextEditingController _fallbackModelController;
   late final TextEditingController _tokenController;
   late final TextEditingController _chatsController;
 
@@ -38,6 +39,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _baseUrlController = TextEditingController(text: _settings.baseUrl);
     _apiKeyController = TextEditingController(text: _settings.apiKey);
     _modelController = TextEditingController(text: _settings.model);
+    _fallbackModelController = TextEditingController(text: _settings.fallbackModel);
     _tokenController = TextEditingController(text: _settings.telegramToken);
     _chatsController =
         TextEditingController(text: _settings.telegramAllowedChats.join(', '));
@@ -51,6 +53,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _baseUrlController,
       _apiKeyController,
       _modelController,
+      _fallbackModelController,
     ]) {
       c.addListener(_onAiFieldChanged);
     }
@@ -74,6 +77,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _baseUrlController,
       _apiKeyController,
       _modelController,
+      _fallbackModelController,
     ]) {
       c.removeListener(_onAiFieldChanged);
     }
@@ -86,6 +90,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _baseUrlController.dispose();
     _apiKeyController.dispose();
     _modelController.dispose();
+    _fallbackModelController.dispose();
     _tokenController.dispose();
     _chatsController.dispose();
     super.dispose();
@@ -97,6 +102,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _lastSyncedProvider = _settings.provider;
       _baseUrlController.text = _settings.baseUrl;
       _modelController.text = _settings.model;
+      _fallbackModelController.text = _settings.fallbackModel;
     }
     setState(() {});
   }
@@ -120,7 +126,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool get _aiDirty =>
       _baseUrlController.text.trim() != _settings.baseUrl ||
       _apiKeyController.text.trim() != _settings.apiKey ||
-      _modelController.text.trim() != _settings.model;
+      _modelController.text.trim() != _settings.model ||
+      _fallbackModelController.text.trim() != _settings.fallbackModel;
 
   bool get _telegramDirty =>
       _tokenController.text.trim() != _settings.telegramToken ||
@@ -161,6 +168,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _settings.setBaseUrl(_baseUrlController.text);
     await _settings.setApiKey(_apiKeyController.text);
     await _settings.setModel(_modelController.text);
+    await _settings.setFallbackModel(_fallbackModelController.text);
     if (!mounted) return;
     setState(() {});
     ScaffoldMessenger.of(context)
@@ -382,6 +390,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             labelText: 'Model',
             hintText: 'deepseek-chat',
             prefixIcon: const Icon(Icons.psychology_outlined, size: 20),
+          ),
+          const SizedBox(height: 12),
+          GlassTextField(
+            controller: _fallbackModelController,
+            labelText: 'Fallback model (optional)',
+            hintText: 'gemini-3.1-flash-lite',
+            prefixIcon: const Icon(Icons.swap_horiz_rounded, size: 20),
           ),
           const SizedBox(height: 16),
           // Save button with liquid glass styling

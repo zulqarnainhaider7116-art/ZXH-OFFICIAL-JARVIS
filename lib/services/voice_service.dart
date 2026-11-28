@@ -23,6 +23,10 @@ class VoiceService {
   bool _speechReady = false;
   bool _ttsReady = false;
   bool _listening = false;
+  bool _continuousRequested = false;
+  Future<bool>? _startInFlight;
+  Future<void>? _stopInFlight;
+  int _listenGeneration = 0;
   Completer<void>? _speakCompleter;
 
   final ValueNotifier<bool> isSpeaking = ValueNotifier<bool>(false);
@@ -58,11 +62,14 @@ class VoiceService {
             _listening = true;
             listeningNotifier.value = true;
             onListeningChanged?.call(true);
-          } else if (status == 'notListening') {
+          } else if (status == 'notListening' ||
+              (status.startsWith('error:') && !_continuousRequested)) {
             _listening = false;
             listeningNotifier.value = false;
             onListeningChanged?.call(false);
           }
+          // A recoverable native error during continuous listening does not
+          // clear the user's requested mic state; Android owns the restart.
           break;
         case 'onSoundLevel':
           final level = (call.arguments as num?)?.toDouble() ?? 0.0;
@@ -200,27 +207,44 @@ class VoiceService {
     bool continuous = true,
     bool manual = false,
   }) async {
-    if (!await initSpeech()) return false;
+    final pending = _startInFlight;
+    if (pending != null) return pending;
+    if (_listening && continuous && !manual) return true;
+
+    final generation = ++_listenGeneration;
+    _continuousRequested = continuous;
     onSpeechResult = onResult;
-    if (_listening && continuous && !manual) {
-      // Already running continuous listening loop
-      return true;
-    }
+
+    late final Future<bool> operation;
+    operation = () async {
+      if (!await initSpeech()) return false;
+      try {
+        final accepted = await _nativeSpeechChannel.invokeMethod<bool>(
+              'startListening',
+              {'continuous': continuous, 'manual': manual},
+            ) ??
+            false;
+        if (!accepted || generation != _listenGeneration) return false;
+        _listening = true;
+        listeningNotifier.value = true;
+        onListeningChanged?.call(true);
+        return true;
+      } catch (e) {
+        debugPrint('[VoiceService] startListening error: $e');
+        if (generation == _listenGeneration) {
+          _listening = false;
+          _continuousRequested = false;
+          listeningNotifier.value = false;
+          onListeningChanged?.call(false);
+        }
+        return false;
+      }
+    }();
+    _startInFlight = operation;
     try {
-      await _nativeSpeechChannel.invokeMethod('startListening', {
-        'continuous': continuous,
-        'manual': manual,
-      });
-      _listening = true;
-      listeningNotifier.value = true;
-      onListeningChanged?.call(true);
-      return true;
-    } catch (e) {
-      debugPrint('[VoiceService] startListening error: $e');
-      _listening = false;
-      listeningNotifier.value = false;
-      onListeningChanged?.call(false);
-      return false;
+      return await operation;
+    } finally {
+      if (identical(_startInFlight, operation)) _startInFlight = null;
     }
   }
 
@@ -236,12 +260,28 @@ class VoiceService {
 
   /// Stops speech recognition immediately.
   Future<void> stopListening() async {
+    final pending = _stopInFlight;
+    if (pending != null) return pending;
+    ++_listenGeneration;
+    _continuousRequested = false;
     _listening = false;
     listeningNotifier.value = false;
     onListeningChanged?.call(false);
+
+    late final Future<void> operation;
+    operation = () async {
+      try {
+        await _nativeSpeechChannel.invokeMethod('stopListening');
+      } catch (e) {
+        debugPrint('[VoiceService] stopListening error: $e');
+      }
+    }();
+    _stopInFlight = operation;
     try {
-      await _nativeSpeechChannel.invokeMethod('stopListening');
-    } catch (_) {}
+      await operation;
+    } finally {
+      if (identical(_stopInFlight, operation)) _stopInFlight = null;
+    }
   }
 
   /// Sanitizes text so speech synthesizers pronounce acronyms like Jarvis naturally

@@ -34,7 +34,6 @@ jobs:
         run: flutter pub get
 
       - name: Run automated tests
-        continue-on-error: true
         run: flutter test --reporter expanded
 
       - name: Build release APK

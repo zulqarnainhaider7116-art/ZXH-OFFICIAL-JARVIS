@@ -127,6 +127,14 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Secondary Gemini model used only after transient failures on the primary.
+  String get fallbackModel => _prefs?.getString('ai_fallback_model') ??
+      (provider == 'gemini' ? 'gemini-3.1-flash-lite' : '');
+  Future<void> setFallbackModel(String value) async {
+    await _prefs?.setString('ai_fallback_model', value.trim());
+    notifyListeners();
+  }
+
   /// Defaults to 2048 so reasoning models (which burn completion tokens on
   /// hidden thinking before answering) still have budget left for the reply.
   int get maxTokens => _prefs?.getInt('ai_max_tokens') ?? 2048;

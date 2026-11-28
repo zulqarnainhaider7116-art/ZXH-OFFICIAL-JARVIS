@@ -41,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _serviceEnabled = false;
   bool _overlayActive = false;
   bool _listening = false;
+  bool _micToggleInFlight = false;
   AppMode _mode = AppMode.agent;
 
   /// True while either an agent task or a chat reply is in flight.
@@ -149,35 +150,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _toggleListening() async {
-    if (_listening) {
-      await _voice.stopListening();
-      setState(() => _listening = false);
-      return;
-    }
-    final started = await _voice.startListening(
-      // Keep the native recognizer alive across utterances. The mic button is
-      // now the explicit stop control; final speech results no longer disable it.
-      continuous: true,
-      manual: true,
-      onResult: (words, isFinal, candidates) {
-        if (!mounted) return;
-        if (isFinal) {
-          if (words.trim().isNotEmpty) _submit(words);
-        } else if (words.isNotEmpty) {
-          setState(() => _inputController.text = words);
-        }
-      },
-    );
-    if (!started && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Speech recognition unavailable — check microphone permission.',
-          ),
-        ),
+    if (_micToggleInFlight) return;
+    _micToggleInFlight = true;
+    try {
+      if (_listening) {
+        await _voice.stopListening();
+        if (mounted) setState(() => _listening = false);
+        return;
+      }
+      final started = await _voice.startListening(
+        continuous: true,
+        manual: true,
+        onResult: (words, isFinal, candidates) {
+          if (!mounted) return;
+          final transcript = words.trim();
+          if (isFinal) {
+            if (transcript.isNotEmpty) _submit(transcript);
+          } else if (transcript.isNotEmpty) {
+            setState(() => _inputController.text = words);
+          }
+        },
       );
+      if (!started && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Speech recognition unavailable — check microphone permission and Android Speech Services.',
+            ),
+          ),
+        );
+      }
+      if (mounted) setState(() => _listening = started);
+    } finally {
+      _micToggleInFlight = false;
     }
-    setState(() => _listening = started);
   }
 
   Future<void> _toggleOverlay() async {

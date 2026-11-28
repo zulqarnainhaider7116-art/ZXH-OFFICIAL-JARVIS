@@ -1308,16 +1308,14 @@ The user is viewing an article or screen on their device and requested an execut
       throw const AiException('No model name configured.');
     }
 
+    // Keep Google's documented OpenAI-compatible endpoint for all existing
+    // Agent/Chat/JARVIS message and multimodal flows. The native Interactions
+    // API has a different payload contract and must not be mixed into this path.
     final base = settings.baseUrl.replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$base/chat/completions');
-
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Authorization': 'Bearer ${settings.apiKey}',
-      // Some gateways sit behind Cloudflare-style bot protection that
-      // rejects non-browser clients by signature (HTTP 403, "error code:
-      // 1010"). Presenting a browser-like User-Agent keeps those
-      // endpoints reachable and is ignored by regular providers.
       'User-Agent':
           'Mozilla/5.0 (Linux; Android 14) '
           'AppleWebKit/537.36 (KHTML, like Gecko) '
@@ -1328,68 +1326,118 @@ The user is viewing an article or screen on their device and requested an execut
       },
     };
 
-    final isGemini3 = settings.provider == 'gemini' &&
-        settings.model.startsWith('gemini-3.');
-    final body = jsonEncode({
-      'model': settings.model,
-      'messages': messages,
-      'max_tokens': isGemini3 && settings.maxTokens < 8192
-          ? 8192
-          : settings.maxTokens,
-      if (!isGemini3) 'temperature': settings.temperature,
-      if (settings.provider == 'gemini' &&
-          settings.model == 'gemini-3.8-flash')
-        'reasoning_effort': 'low',
-      'stream': false,
-    });
+    final primary = settings.model.trim();
+    final fallback = settings.provider == 'gemini'
+        ? settings.fallbackModel.trim()
+        : '';
+    final modelCandidates = <String>[
+      primary,
+      if (fallback.isNotEmpty && fallback != primary) fallback,
+    ];
+    const retryableStatuses = {408, 429, 500, 502, 503, 504};
+    Object? lastError;
+    int? lastStatus;
 
-    http.Response res;
-    try {
-      res = await _client
-          .post(uri, headers: headers, body: body)
-          .timeout(const Duration(seconds: 60));
-    } on TimeoutException {
-      throw const AiException('Request timed out after 60s.');
-    } catch (e) {
-      throw AiException('Network error: $e');
+    for (final model in modelCandidates) {
+      final isGemini3 =
+          settings.provider == 'gemini' && model.startsWith('gemini-3.');
+      final body = jsonEncode({
+        'model': model,
+        'messages': messages,
+        'max_tokens': isGemini3 && settings.maxTokens < 8192
+            ? 8192
+            : settings.maxTokens,
+        if (!isGemini3) 'temperature': settings.temperature,
+        if (settings.provider == 'gemini' && model == 'gemini-3.8-flash')
+          'reasoning_effort': 'low',
+        'stream': false,
+      });
+
+      // Two bounded attempts per model; backoff is 0.8s then 1.6s.
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          final res = await _client
+              .post(uri, headers: headers, body: body)
+              .timeout(const Duration(seconds: 45));
+          if (res.statusCode == 200) {
+            try {
+              final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+              final choices = decoded['choices'];
+              if (choices is! List || choices.isEmpty) {
+                throw const AiException('Response contained no choices.');
+              }
+              final choice = choices[0];
+              final content = choice?['message']?['content'];
+              if (content is String && content.trim().isNotEmpty) return content;
+              if (content is List) {
+                final joined = content
+                    .map((part) => part is Map ? '${part['text'] ?? ''}' : '$part')
+                    .join();
+                if (joined.trim().isNotEmpty) return joined;
+              }
+              if (choice?['finish_reason'] == 'length') {
+                throw const AiException(
+                  'The model used its response budget before replying. '
+                  'Increase Max Response Tokens in Settings.',
+                );
+              }
+              throw const AiException('Empty assistant message in response.');
+            } on AiException {
+              rethrow;
+            } catch (e) {
+              throw AiException('Failed to parse response: $e');
+            }
+          }
+
+          lastStatus = res.statusCode;
+          final snippet = res.body.length > 300
+              ? '${res.body.substring(0, 300)}…'
+              : res.body;
+          lastError = AiException(snippet, statusCode: res.statusCode);
+          // A retired/invalid primary model may return 404. Try the explicitly
+          // configured secondary Gemini model once rather than retrying the same ID.
+          if (res.statusCode == 404 &&
+              settings.provider == 'gemini' &&
+              modelCandidates.length > 1 &&
+              model == modelCandidates.first) {
+            break;
+          }
+          if (!retryableStatuses.contains(res.statusCode)) {
+            throw lastError as AiException;
+          }
+        } on AiException catch (e) {
+          if (e.statusCode == null ||
+              !retryableStatuses.contains(e.statusCode)) {
+            rethrow;
+          }
+          lastError = e;
+          lastStatus = e.statusCode;
+        } on TimeoutException {
+          lastError = const AiException(
+            'The AI server did not respond within 45 seconds.',
+          );
+          lastStatus = null;
+        } catch (e) {
+          lastError = AiException('Network connection failed: $e');
+          lastStatus = null;
+        }
+
+        if (attempt == 0) {
+          await Future.delayed(const Duration(milliseconds: 800));
+        }
+      }
+      // Continue to the configured fallback only after primary retries fail.
     }
 
-    if (res.statusCode != 200) {
-      final snippet = res.body.length > 300
-          ? '${res.body.substring(0, 300)}…'
-          : res.body;
-      throw AiException(snippet, statusCode: res.statusCode);
+    final detail = lastError?.toString() ?? 'Unknown provider error';
+    if (lastStatus == 503 || lastStatus == 429) {
+      throw AiException(
+        modelCandidates.length > 1
+            ? 'Primary and fallback AI models are temporarily unavailable. Please try again shortly. ($detail)'
+            : 'AI provider is temporarily busy. Please try again shortly. ($detail)',
+        statusCode: lastStatus,
+      );
     }
-
-    try {
-      final decoded = jsonDecode(utf8.decode(res.bodyBytes));
-      final choices = decoded['choices'];
-      if (choices is! List || choices.isEmpty) {
-        throw const AiException('Response contained no choices.');
-      }
-      final choice = choices[0];
-      final content = choice?['message']?['content'];
-      if (content is String && content.trim().isNotEmpty) return content;
-      // Some providers return content as a list of parts.
-      if (content is List) {
-        final joined = content
-            .map((p) => p is Map ? '${p['text'] ?? ''}' : '$p')
-            .join();
-        if (joined.trim().isNotEmpty) return joined;
-      }
-      // Reasoning models can spend the entire completion budget on hidden
-      // reasoning and return empty content with finish_reason == 'length'.
-      if (choice?['finish_reason'] == 'length') {
-        throw const AiException(
-          'Model used the whole token budget before replying '
-          '(reasoning model?). Raise Max tokens in Settings.',
-        );
-      }
-      throw const AiException('Empty assistant message in response.');
-    } on AiException {
-      rethrow;
-    } catch (e) {
-      throw AiException('Failed to parse response: $e');
-    }
+    throw AiException(detail, statusCode: lastStatus);
   }
 }

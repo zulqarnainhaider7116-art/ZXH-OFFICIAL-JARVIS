@@ -51,7 +51,9 @@ class MainActivity : FlutterActivity() {
     private var speechRecognizer: SpeechRecognizer? = null
     private var recognitionIntent: Intent? = null
     private var isContinuousListening = false
+    private var isNativeSessionActive = false
     private var isRestartPending = false
+    private var restartBackoffMs = 350L
     private val mainHandler = Handler(Looper.getMainLooper())
 
     // Background Media / Music protection (avoids audio-focus theft that pauses YouTube / music players)
@@ -459,7 +461,7 @@ class MainActivity : FlutterActivity() {
 
     private val restartRunnable = Runnable {
         isRestartPending = false
-        if (!isContinuousListening) return@Runnable
+        if (!isNativeSessionActive || !isContinuousListening) return@Runnable
 
         // If background music or media is actively playing on the phone,
         // DO NOT start SpeechRecognizer. Calling startListening() forces Google Speech Services
@@ -482,12 +484,13 @@ class MainActivity : FlutterActivity() {
             android.util.Log.e("JARVIS_VOICE", "restartRunnable failed: ${e.message}")
             // Recreate only when the existing recognizer cannot be restarted.
             safeCancelAndDestroy()
-            scheduleRestart(350L)
+            scheduleRestart(restartBackoffMs)
+            restartBackoffMs = (restartBackoffMs * 2L).coerceAtMost(5000L)
         }
     }
 
     private fun scheduleRestart(delayMillis: Long) {
-        if (!isContinuousListening) return
+        if (!isNativeSessionActive || !isContinuousListening) return
         isRestartPending = true
         mainHandler.removeCallbacks(restartRunnable)
         mainHandler.postDelayed(restartRunnable, delayMillis)
@@ -495,7 +498,9 @@ class MainActivity : FlutterActivity() {
 
     private val recognitionListener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
+            if (!isNativeSessionActive) return
             isRestartPending = false
+            restartBackoffMs = 350L
             mainHandler.post {
                 speechChannel?.invokeMethod("onSpeechStatus", "listening")
             }
@@ -518,12 +523,14 @@ class MainActivity : FlutterActivity() {
         }
 
         override fun onError(error: Int) {
+            if (!isNativeSessionActive) return
             android.util.Log.i("JARVIS_VOICE", "onError: code=$error, isContinuous=$isContinuousListening")
             mainHandler.post {
                 speechChannel?.invokeMethod("onSpeechStatus", "error:$error")
             }
 
             if (!isContinuousListening) {
+                isNativeSessionActive = false
                 mainHandler.post {
                     speechChannel?.invokeMethod("onSpeechStatus", "notListening")
                 }
@@ -533,6 +540,7 @@ class MainActivity : FlutterActivity() {
             // Only stop if user explicitly revoked permission
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                 isContinuousListening = false
+                isNativeSessionActive = false
                 safeCancelAndDestroy()
                 mainHandler.post {
                     speechChannel?.invokeMethod("onSpeechStatus", "notListening")
@@ -548,12 +556,14 @@ class MainActivity : FlutterActivity() {
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 350L
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
                 SpeechRecognizer.ERROR_CLIENT -> 900L
-                else -> 500L
+                else -> restartBackoffMs
             }
             scheduleRestart(delay)
+            restartBackoffMs = (restartBackoffMs * 2L).coerceAtMost(5000L)
         }
 
         override fun onResults(results: Bundle?) {
+            if (!isNativeSessionActive) return
             val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             val best = matches?.firstOrNull { containsWakeWord(it) } ?: matches?.firstOrNull() ?: ""
             android.util.Log.i("JARVIS_VOICE", "onResults: best='$best', matches=$matches")
@@ -570,9 +580,10 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
-            if (isContinuousListening) {
+            if (isContinuousListening && isNativeSessionActive) {
                 scheduleRestart(700L)
             } else {
+                isNativeSessionActive = false
                 mainHandler.post {
                     speechChannel?.invokeMethod("onSpeechStatus", "notListening")
                 }
@@ -580,6 +591,7 @@ class MainActivity : FlutterActivity() {
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
+            if (!isNativeSessionActive) return
             val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             val best = matches?.firstOrNull { containsWakeWord(it) } ?: matches?.firstOrNull() ?: ""
             if (best.isNotEmpty()) {
@@ -597,6 +609,7 @@ class MainActivity : FlutterActivity() {
         }
 
         override fun onSegmentResults(segmentResults: Bundle) {
+            if (!isNativeSessionActive) return
             val matches = segmentResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             val best = matches?.firstOrNull { containsWakeWord(it) } ?: matches?.firstOrNull() ?: ""
             if (best.isNotEmpty()) {
@@ -614,7 +627,7 @@ class MainActivity : FlutterActivity() {
         }
 
         override fun onEndOfSegmentedSession() {
-            if (isContinuousListening) {
+            if (isNativeSessionActive && isContinuousListening) {
                 scheduleRestart(700L)
             }
         }
@@ -630,6 +643,7 @@ class MainActivity : FlutterActivity() {
         } else if (isMediaPlaybackActive()) {
             android.util.Log.i("JARVIS_VOICE", "startNativeListening: media is playing and manual=false, deferring speech recognition.")
             isContinuousListening = continuous
+            isNativeSessionActive = continuous
             scheduleRestart(1500L)
             return
         }
@@ -640,6 +654,8 @@ class MainActivity : FlutterActivity() {
         }
         android.util.Log.i("JARVIS_VOICE", "startNativeListening: continuous=$continuous, manual=$manual")
         isContinuousListening = continuous
+        isNativeSessionActive = true
+        restartBackoffMs = 350L
         mainHandler.removeCallbacks(restartRunnable)
         isRestartPending = false
         mainHandler.post {
@@ -653,6 +669,10 @@ class MainActivity : FlutterActivity() {
                 android.util.Log.e("JARVIS_VOICE", "startNativeListening failed: ${e.message}")
                 safeCancelAndDestroy()
                 speechChannel?.invokeMethod("onSpeechStatus", "error:${e.message}")
+                if (isNativeSessionActive && isContinuousListening) {
+                    scheduleRestart(restartBackoffMs)
+                    restartBackoffMs = (restartBackoffMs * 2L).coerceAtMost(5000L)
+                }
             }
         }
     }
@@ -660,6 +680,7 @@ class MainActivity : FlutterActivity() {
     private fun stopNativeListening() {
         android.util.Log.i("JARVIS_VOICE", "stopNativeListening called")
         isContinuousListening = false
+        isNativeSessionActive = false
         mainHandler.removeCallbacks(restartRunnable)
         isRestartPending = false
         mainHandler.post {
@@ -714,7 +735,9 @@ class MainActivity : FlutterActivity() {
                     mediaSuppressionUntil = System.currentTimeMillis() + durationMs
                     android.util.Log.i("JARVIS_VOICE", "notifyMediaStarted: suppressing speech recognition for ${durationMs}ms")
                     safeCancelAndDestroy()
-                    scheduleRestart(1500L)
+                    if (isNativeSessionActive && isContinuousListening) {
+                        scheduleRestart(1500L)
+                    }
                     result.success(true)
                 }
                 "isAvailable" -> {
