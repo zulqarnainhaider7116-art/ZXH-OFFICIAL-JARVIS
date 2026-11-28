@@ -37,6 +37,9 @@ jobs:
           replace('android/app/build.gradle.kts', [
               ('applicationId = "com.privateagent.private_agent"', 'applicationId = "com.zxhofficial.mszxh"')
           ])
+          replace('android/gradle/wrapper/gradle-wrapper.properties', [
+              ('gradle-9.1.0', 'gradle-9.3.1')
+          ])
           replace('android/app/src/main/AndroidManifest.xml', [
               ('android:label="JARVIS"', 'android:label="Ms ZXH"')
           ])
@@ -56,10 +59,10 @@ jobs:
           ])
           p = Path('README.md')
           original = p.read_text()
-          p.write_text("# MS ZXH - ZXH OFFICIAL\n\n**Powered by ZXH OFFICIAL**\n\n**Developer: ZULQARNAIN X HAIDER**\n\n" + original)
+          p.write_text("# MS ZXH - ZXH OFFICIAL\\n\\n**Powered by ZXH OFFICIAL**\\n\\n**Developer: ZULQARNAIN X HAIDER**\\n\\n" + original)
           PY
           git add -A
-          git -c user.name="ZXH OFFICIAL Bot" -c user.email="actions@users.noreply.github.com" commit -m "Rebuild Ms ZXH on Flutter Jarvis engine"
+          git -c user.name="ZXH OFFICIAL Bot" -c user.email="actions@users.noreply.github.com" commit -m "Import Jarvis Flutter source and apply Ms ZXH branding" || true
           git push origin HEAD:flutter-ms-zxh
 
       - name: Set up Java
