@@ -123,7 +123,7 @@ jobs:
               ('scheduleRestart(50L)', 'scheduleRestart(700L)')
           ])
           replace('lib/widgets/chat_bubble.dart', [
-              ("import '../models/chat_message.dart';", "import 'package:url_launcher/url_launcher.dart';\\nimport '../models/chat_message.dart;'"),
+              ("import '../models/chat_message.dart';", "import 'package:url_launcher/url_launcher.dart';\nimport '../models/chat_message.dart;'"),
               ("""                  styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(""", """                  onTapLink: (text, href, title) async {
                     if (href == null) return;
                     final uri = Uri.tryParse(href);
@@ -135,7 +135,7 @@ jobs:
           ])
           p = Path('README.md')
           original = p.read_text()
-          p.write_text("# MS ZXH - ZXH OFFICIAL\\n\\n**Powered by ZXH OFFICIAL**\\n\\n**Developer: ZULQARNAIN X HAIDER**\\n\\n" + original)
+          p.write_text("# MS ZXH - ZXH OFFICIAL\n\n**Powered by ZXH OFFICIAL**\n\n**Developer: ZULQARNAIN X HAIDER**\n\n" + original)
           PY
 
       - name: Set up Java
