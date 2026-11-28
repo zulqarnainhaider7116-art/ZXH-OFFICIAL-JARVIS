@@ -78,6 +78,17 @@ jobs:
                 }
               }
           }"""),
+              ("    // Ensure system prompt is enabled so models always receive the agent action grammar", """    // Ensure system prompt is enabled so models always receive the agent action grammar
+              if (_prefs?.getBool('ai_use_system_prompt') != true) {
+                await _prefs?.setBool('ai_use_system_prompt', true);
+              }
+              // Automatically migrate retired Gemini IDs stored on existing installs.
+              if (_prefs?.getString('ai_provider') == 'gemini') {
+                final oldModel = _prefs?.getString('ai_model') ?? '';
+                if (oldModel == 'gemini-2.0-flash' || oldModel == 'models/gemini-2.0-flash') {
+                  await _prefs?.setString('ai_model', 'gemini-3.8-flash');
+                }
+              }"""),
               ("model: 'gemini-2.0-flash'", "model: 'gemini-3.8-flash'"),
               ("_prefs?.getBool('jarvis_always_on') ?? true", "_prefs?.getBool('jarvis_always_on') ?? false"),
               ("_prefs?.getBool('jarvis_use_neural_voice') ?? true", "_prefs?.getBool('jarvis_use_neural_voice') ?? false")
