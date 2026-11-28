@@ -152,6 +152,7 @@ class VoiceService {
           break;
       }
 
+      await _tts.setVolume(1.0);
       await _tts.awaitSpeakCompletion(true);
 
       _tts.setStartHandler(() {
@@ -294,7 +295,7 @@ class VoiceService {
         _speakCompleter = Completer<void>();
         await _tts.speak(clean);
         // Wait for audio synthesis and speaker playback to finish completely
-        await _speakCompleter?.future;
+        await _speakCompleter?.future.timeout(const Duration(seconds: 25));
       } catch (_) {
       } finally {
         _speakCompleter = null;
