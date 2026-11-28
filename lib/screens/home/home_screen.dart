@@ -155,12 +155,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return;
     }
     final started = await _voice.startListening(
-      continuous: false,
+      // Keep the native recognizer alive across utterances. The mic button is
+      // now the explicit stop control; final speech results no longer disable it.
+      continuous: true,
       manual: true,
       onResult: (words, isFinal, candidates) {
         if (!mounted) return;
         if (isFinal) {
-          setState(() => _listening = false);
           if (words.trim().isNotEmpty) _submit(words);
         } else if (words.isNotEmpty) {
           setState(() => _inputController.text = words);

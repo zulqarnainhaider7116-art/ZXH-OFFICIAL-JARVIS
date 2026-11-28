@@ -679,7 +679,7 @@ class MainActivity : FlutterActivity() {
                 putExtra("android.speech.extra.ENABLE_LANGUAGE_SWITCH", true)
                 putStringArrayListExtra(
                     "android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES",
-                    arrayListOf("ur-PK", "en-PK", "en-US", "en-GB")
+                    arrayListOf("ur-PK", "hi-IN", "en-PK", "en-IN", "en-US", "en-GB")
                 )
             }
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
