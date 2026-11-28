@@ -1,4 +1,4 @@
-# MS ZXH - ZXH OFFICIAL\n\n**Powered by ZXH OFFICIAL**\n\n**Developer: ZULQARNAIN X HAIDER**\n\n<div align="center">
+<div align="center">
 
 # ⚡ J.A.R.V.I.S. (PrivateAgent)
 
@@ -350,7 +350,7 @@ J.A.R.V.I.S. is provider-agnostic and connects to any OpenAI-compatible API endp
 |---|---|---|---|
 | **Ollama (Local-First)** | `http://127.0.0.1:11434/v1` | `llama3.2`, `qwen2.5`, `llava` | Text & Vision |
 | **DeepSeek** | `https://api.deepseek.com/v1` | `deepseek-chat`, `deepseek-reasoner` | Text / Reasoning |
-| **Google Gemini** | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.0-flash`, `gemini-1.5-pro` | Multimodal Vision |
+| **Google Gemini** | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-3.8-flash`, `gemini-1.5-pro` | Multimodal Vision |
 | **OpenAI** | `https://api.openai.com/v1` | `gpt-4o-mini`, `gpt-4o` | Multimodal Vision |
 | **OpenRouter** | `https://openrouter.ai/api/v1` | `anthropic/claude-3.5-sonnet`, `meta/llama-3.3-70b` | Text & Vision |
 | **NVIDIA NIM** | `https://integrate.api.nvidia.com/v1` | `meta/llama-3.3-70b-instruct` | Text & Reasoning |

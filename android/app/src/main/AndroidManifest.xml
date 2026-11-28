@@ -89,6 +89,13 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <!-- Foreground microphone session; started only after the user taps START. -->
+        <service
+            android:name=".LiveVoiceForegroundService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="microphone" />
+
         <!-- flutter_overlay_window foreground service for the floating bubble -->
         <service
             android:name="flutter.overlay.window.flutter_overlay_window.OverlayService"

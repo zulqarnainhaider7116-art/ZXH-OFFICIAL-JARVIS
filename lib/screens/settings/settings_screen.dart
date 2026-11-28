@@ -77,6 +77,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _baseUrlController,
       _apiKeyController,
       _modelController,
+      _fallbackModelController,
     ]) {
       c.removeListener(_onAiFieldChanged);
     }
@@ -393,7 +394,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 12),
           GlassTextField(
             controller: _fallbackModelController,
-            labelText: 'Fallback model (optional)',
+            labelText: 'Fallback Model (optional)',
             hintText: 'gemini-3.1-flash-lite',
             prefixIcon: const Icon(Icons.swap_horiz_rounded, size: 20),
           ),

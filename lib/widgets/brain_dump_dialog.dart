@@ -23,6 +23,9 @@ class _BrainDumpDialogState extends State<BrainDumpDialog> {
 
   @override
   void dispose() {
+    if (_isDictating) {
+      unawaited(VoiceService.instance.stopListening());
+    }
     _textController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -33,6 +36,7 @@ class _BrainDumpDialogState extends State<BrainDumpDialog> {
     HapticFeedback.mediumImpact();
 
     VoiceService.instance.startListening(
+      continuous: false,
       manual: true,
       onResult: (text, isFinal, candidates) {
         if (!mounted) return;
@@ -41,6 +45,7 @@ class _BrainDumpDialogState extends State<BrainDumpDialog> {
         }
         if (isFinal) {
           setState(() => _isDictating = false);
+          unawaited(VoiceService.instance.stopListening());
         }
       },
     );

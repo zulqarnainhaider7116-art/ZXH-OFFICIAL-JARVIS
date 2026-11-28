@@ -624,12 +624,36 @@ class AiService {
 
   final http.Client _client = http.Client();
 
-  /// True for local backends (Ollama etc.) that accept any/empty API key.
+  /// Only loopback endpoints may omit an API key. A privacy-mode preference
+  /// must never turn a remote endpoint into an unauthenticated request.
   bool get _isLocalBackend {
-    final settings = SettingsService.instance;
-    if (settings.provider == 'ollama' || settings.localFirstPrivacyMode) return true;
-    final host = Uri.tryParse(settings.baseUrl)?.host ?? '';
-    return host == 'localhost' || host == '127.0.0.1' || host == '[::1]';
+    final host = Uri.tryParse(SettingsService.instance.baseUrl.trim())?.host
+            .toLowerCase() ??
+        '';
+    return host == 'localhost' || host == '127.0.0.1' || host == '::1';
+  }
+
+  Uri _chatCompletionUri(SettingsService settings) {
+    final base = settings.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.tryParse('$base/chat/completions');
+    if (uri == null || !uri.hasAuthority || uri.host.isEmpty ||
+        !{'http', 'https'}.contains(uri.scheme.toLowerCase())) {
+      throw const AiException('The configured AI endpoint is not a valid HTTP(S) URL.');
+    }
+    final host = uri.host.toLowerCase();
+    final isLoopback = host == 'localhost' || host == '127.0.0.1' || host == '::1';
+    if (uri.scheme.toLowerCase() == 'http' && !isLoopback) {
+      throw const AiException(
+        'HTTP is allowed only for a local AI server. Use HTTPS for remote providers.',
+      );
+    }
+    if (settings.localFirstPrivacyMode && !isLoopback) {
+      throw const AiException(
+        'Local-First Privacy Mode is enabled, but the configured endpoint is remote. '
+        'Select local Ollama or turn off Local-First Privacy Mode.',
+      );
+    }
+    return uri;
   }
 
   /// The system prompt that turns a chat model into a UI automation agent.
@@ -699,11 +723,11 @@ Address the user respectfully as "sir" by default (or by their name only if they
 Markdown formatting is supported.
 
 LANGUAGE MATCHING (CRITICAL):
-- Detect the language and script of the user's latest message and answer in that same language.
-- If the user speaks Urdu, answer in Urdu script; if the user writes Roman Urdu, answer in natural Roman Urdu.
-- If the user speaks Hindi, answer in Devanagari Hindi; if the user speaks English, answer in English.
-- For mixed-language messages, mirror the user's dominant language and natural code-switching.
-- Never default to English merely because system instructions, tool results, or app UI are in English.
+- Reply in the same language and script as the user's latest message.
+- Urdu input: Urdu script; Hindi input: Devanagari; English input: English.
+- Mirror Roman Urdu when the user writes/speaks Roman Urdu.
+- For mixed-language input, mirror the dominant language and natural code-switching.
+- Never default to English simply because system instructions are written in English.
 
 HUMAN CONVERSATIONAL RULES & TONE SHIFTING:
 - Never sound like a generic, repetitive AI language model.
@@ -814,7 +838,8 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
       },
     ];
 
-    if (settings.apiKey.isEmpty && !_isLocalBackend) {
+    final apiKey = settings.apiKey.trim();
+    if (apiKey.isEmpty && !_isLocalBackend) {
       throw const AiException(
         'No API key configured. Open Settings and add one first.',
       );
@@ -826,12 +851,11 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
       throw const AiException('No model name configured.');
     }
 
-    final base = settings.baseUrl.replaceAll(RegExp(r'/+$'), '');
-    final uri = Uri.parse('$base/chat/completions');
+    final uri = _chatCompletionUri(settings);
 
     final headers = <String, String>{
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer ${settings.apiKey}',
+      if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
       'User-Agent':
           'Mozilla/5.0 (Linux; Android 14) '
           'AppleWebKit/537.36 (KHTML, like Gecko) '
@@ -842,22 +866,11 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
       },
     };
 
-    final isGemini3 = settings.provider == 'gemini' &&
-        settings.model.startsWith('gemini-3.');
     final body = jsonEncode({
       'model': settings.model,
       'messages': messages,
-      // Gemini 3.x counts thinking tokens inside max_tokens. Give it a
-      // usable response budget instead of the app's small 2048-token default.
-      'max_tokens': isGemini3 && settings.maxTokens < 8192
-          ? 8192
-          : settings.maxTokens,
-      // Google recommends leaving sampling temperature at its model default
-      // for Gemini 3.6 and newer.
-      if (!isGemini3) 'temperature': settings.temperature,
-      if (settings.provider == 'gemini' &&
-          settings.model == 'gemini-3.8-flash')
-        'reasoning_effort': 'low',
+      'max_tokens': settings.maxTokens,
+      'temperature': settings.temperature,
       'stream': true,
     });
 
@@ -877,25 +890,14 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
 
     if (res.statusCode != 200) {
       final resBody = await res.stream.bytesToString();
-      // Retry transient provider overloads once through the non-streaming
-      // completion path. This keeps a temporary 503 from immediately ending chat.
-      if ([429, 500, 502, 503, 504].contains(res.statusCode)) {
-        await Future.delayed(const Duration(milliseconds: 900));
-        try {
-          final fallback = await chat(message: message, history: history);
-          if (fallback.trim().isNotEmpty) {
-            yield fallback;
-            return;
-          }
-        } catch (fallbackError) {
-          final snippet = resBody.length > 220
-              ? '${resBody.substring(0, 220)}…'
-              : resBody;
-          throw AiException(
-            'Streaming HTTP ${res.statusCode}; retry failed: $fallbackError. ${snippet}',
-            statusCode: res.statusCode,
-          );
-        }
+      if ({404, 408, 425, 429, 500, 502, 503, 504}.contains(res.statusCode) &&
+          (res.statusCode != 404 ||
+              (settings.provider == 'gemini' &&
+                  settings.fallbackModel.trim().isNotEmpty))) {
+        // Streaming gateways often fail under load. Retry through the shared
+        // bounded retry/fallback path rather than leaving Chat with a dead stream.
+        yield await chat(message: message, history: history);
+        return;
       }
       final snippet = resBody.length > 300
           ? '${resBody.substring(0, 300)}…'
@@ -904,11 +906,9 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
     }
 
     String buffer = '';
-    // Also bound idle time after HTTP headers arrive; otherwise a provider
-    // that opens but never streams data can leave Chat mode busy indefinitely.
     await for (final chunk in res.stream
         .transform(utf8.decoder)
-        .timeout(const Duration(seconds: 60))) {
+        .timeout(const Duration(seconds: 35))) {
       buffer += chunk;
       while (buffer.contains('\n')) {
         final newlineIndex = buffer.indexOf('\n');
@@ -990,9 +990,9 @@ AVAILABLE PROTOCOLS & TOOLS:
 - "action": Full on-device UI automation (e.g. install apps, open apps, play video on YouTube, change app settings).
 - "chat": Conversational questions, greetings, jokes, math, ideas, or advice.
 
-LANGUAGE MATCHING:
-- Detect the language/script used in the voice command.
-- Write the "spoken" acknowledgement and any direct "chat" answer in the same language and script (Urdu script for Urdu, Devanagari for Hindi, English for English; mirror Roman Urdu when spoken/written that way).
+LANGUAGE MATCHING (CRITICAL):
+- Set "spoken" and any direct chat answer in the same language and script as the user's voice command.
+- Urdu: Urdu script; Hindi: Devanagari; English: English; Roman Urdu: Roman Urdu.
 - Preserve natural code-switching in mixed-language speech. Do not default to English.
 
 Analyze the user's voice command:
@@ -1237,7 +1237,7 @@ Analyze the provided visual image with exceptional detail and precision.
 1. Identify physical objects, devices, circuits, documents, receipts, warning lights, text, or errors.
 2. Formulate your findings into 2 to 3 articulate, courteous sentences in the style of a British butler and brilliant tech advisor.
 3. Address the user politely as "sir" (or by their name if introduced). Never assume every user is Abuzar; Abuzar is your creator.
-4. Never output markdown asterisks or bullet points. Respond in the same language and script as the user's request (Urdu, Hindi, or English), ready for voice synthesis.
+4. Never output markdown asterisks or bullet points. Respond in the user's language and script (Urdu, Hindi, Roman Urdu, or English), ready for voice synthesis.
 ''';
 
     final userContent = <Map<String, dynamic>>[
@@ -1275,7 +1275,7 @@ You are Jarvis, an elite, highly intelligent AI assistant created and built by A
 The user is viewing an article or screen on their device and requested an executive briefing.
 1. Formulate a 2 to 3 sentence concise, insightful executive summary of the content.
 2. Address the user politely as "sir" (or by their name if introduced). Never assume the user is Abuzar.
-3. Respond in the same language and script as the user's request (Urdu, Hindi, or English), using clean speech-ready prose without markdown.
+3. Respond in the user's language and script (Urdu, Hindi, Roman Urdu, or English), using clean speech-ready prose without markdown.
 ''';
 
     final messages = <Map<String, dynamic>>[
@@ -1308,26 +1308,25 @@ The user is viewing an article or screen on their device and requested an execut
     List<Map<String, dynamic>> messages,
     SettingsService settings,
   ) async {
-    if (settings.apiKey.isEmpty && !_isLocalBackend) {
+    final apiKey = settings.apiKey.trim();
+    final baseUrl = settings.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (apiKey.isEmpty && !_isLocalBackend) {
       throw const AiException(
         'No API key configured. Open Settings and add one first.',
       );
     }
-    if (settings.baseUrl.isEmpty) {
+    if (baseUrl.isEmpty) {
       throw const AiException('No base URL configured.');
     }
-    if (settings.model.isEmpty) {
+    if (settings.model.trim().isEmpty) {
       throw const AiException('No model name configured.');
     }
 
-    // Keep Google's documented OpenAI-compatible endpoint for all existing
-    // Agent/Chat/JARVIS message and multimodal flows. The native Interactions
-    // API has a different payload contract and must not be mixed into this path.
-    final base = settings.baseUrl.replaceAll(RegExp(r'/+$'), '');
-    final uri = Uri.parse('$base/chat/completions');
+    final uri = _chatCompletionUri(settings);
+
     final headers = <String, String>{
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer ${settings.apiKey}',
+      if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
       'User-Agent':
           'Mozilla/5.0 (Linux; Android 14) '
           'AppleWebKit/537.36 (KHTML, like Gecko) '
@@ -1342,48 +1341,54 @@ The user is viewing an article or screen on their device and requested an execut
     final fallback = settings.provider == 'gemini'
         ? settings.fallbackModel.trim()
         : '';
-    final modelCandidates = <String>[
+    final models = <String>[
       primary,
       if (fallback.isNotEmpty && fallback != primary) fallback,
     ];
-    const retryableStatuses = {408, 429, 500, 502, 503, 504};
+    const retryable = <int>{408, 425, 429, 500, 502, 503, 504};
     Object? lastError;
     int? lastStatus;
+    final deadline = DateTime.now().add(const Duration(seconds: 50));
 
-    for (final model in modelCandidates) {
-      final isGemini3 =
-          settings.provider == 'gemini' && model.startsWith('gemini-3.');
+    for (var modelIndex = 0; modelIndex < models.length; modelIndex++) {
+      final model = models[modelIndex];
       final body = jsonEncode({
         'model': model,
         'messages': messages,
-        'max_tokens': isGemini3 && settings.maxTokens < 8192
-            ? 8192
-            : settings.maxTokens,
-        if (!isGemini3) 'temperature': settings.temperature,
-        if (settings.provider == 'gemini' && model == 'gemini-3.8-flash')
-          'reasoning_effort': 'low',
+        'max_tokens': settings.maxTokens,
+        'temperature': settings.temperature,
         'stream': false,
       });
 
-      // Two bounded attempts per model; backoff is 0.8s then 1.6s.
+      // Two attempts per model under one overall deadline. The fallback model
+      // shares the remaining budget, so a primary outage cannot hang for minutes.
       for (var attempt = 0; attempt < 2; attempt++) {
+        final remaining = deadline.difference(DateTime.now());
+        if (remaining <= Duration.zero) break;
+        final requestTimeout = remaining > const Duration(seconds: 25)
+            ? const Duration(seconds: 25)
+            : remaining;
         try {
-          final res = await _client
+          final response = await _client
               .post(uri, headers: headers, body: body)
-              .timeout(const Duration(seconds: 45));
-          if (res.statusCode == 200) {
+              .timeout(requestTimeout);
+
+          if (response.statusCode == 200) {
             try {
-              final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+              final decoded = jsonDecode(utf8.decode(response.bodyBytes));
               final choices = decoded['choices'];
               if (choices is! List || choices.isEmpty) {
                 throw const AiException('Response contained no choices.');
               }
-              final choice = choices[0];
+              final choice = choices.first;
               final content = choice?['message']?['content'];
-              if (content is String && content.trim().isNotEmpty) return content;
+              if (content is String && content.trim().isNotEmpty) {
+                return content;
+              }
               if (content is List) {
                 final joined = content
-                    .map((part) => part is Map ? '${part['text'] ?? ''}' : '$part')
+                    .map((part) =>
+                        part is Map ? '${part['text'] ?? ''}' : '$part')
                     .join();
                 if (joined.trim().isNotEmpty) return joined;
               }
@@ -1396,57 +1401,60 @@ The user is viewing an article or screen on their device and requested an execut
               throw const AiException('Empty assistant message in response.');
             } on AiException {
               rethrow;
-            } catch (e) {
-              throw AiException('Failed to parse response: $e');
+            } catch (error) {
+              throw AiException('Failed to parse response: $error');
             }
           }
 
-          lastStatus = res.statusCode;
-          final snippet = res.body.length > 300
-              ? '${res.body.substring(0, 300)}…'
-              : res.body;
-          lastError = AiException(snippet, statusCode: res.statusCode);
-          // A retired/invalid primary model may return 404. Try the explicitly
-          // configured secondary Gemini model once rather than retrying the same ID.
-          if (res.statusCode == 404 &&
+          lastStatus = response.statusCode;
+          final bodyText = response.body;
+          final snippet = bodyText.length > 300
+              ? '${bodyText.substring(0, 300)}…'
+              : bodyText;
+          lastError = AiException(snippet, statusCode: response.statusCode);
+
+          // A retired or unavailable model should move directly to the
+          // configured fallback rather than retrying the same model ID.
+          if (response.statusCode == 404 &&
               settings.provider == 'gemini' &&
-              modelCandidates.length > 1 &&
-              model == modelCandidates.first) {
+              modelIndex == 0 &&
+              models.length > 1) {
             break;
           }
-          if (!retryableStatuses.contains(res.statusCode)) {
+          if (!retryable.contains(response.statusCode)) {
             throw lastError as AiException;
           }
-        } on AiException catch (e) {
-          if (e.statusCode == null ||
-              !retryableStatuses.contains(e.statusCode)) {
+        } on AiException catch (error) {
+          if (error.statusCode == null ||
+              !retryable.contains(error.statusCode)) {
             rethrow;
           }
-          lastError = e;
-          lastStatus = e.statusCode;
+          lastError = error;
+          lastStatus = error.statusCode;
         } on TimeoutException {
           lastError = const AiException(
-            'The AI server did not respond within 45 seconds.',
+            'The AI server did not respond before the request deadline.',
           );
           lastStatus = null;
-        } catch (e) {
-          lastError = AiException('Network connection failed: $e');
+        } catch (error) {
+          lastError = AiException('Network connection failed: $error');
           lastStatus = null;
         }
 
-        if (attempt == 0) {
-          await Future.delayed(const Duration(milliseconds: 800));
+        if (attempt == 0 && DateTime.now().isBefore(deadline)) {
+          await Future.delayed(const Duration(milliseconds: 700));
         }
       }
-      // Continue to the configured fallback only after primary retries fail.
     }
 
     final detail = lastError?.toString() ?? 'Unknown provider error';
-    if (lastStatus == 503 || lastStatus == 429) {
+    if (lastStatus == 429 || lastStatus == 503) {
       throw AiException(
-        modelCandidates.length > 1
-            ? 'Primary and fallback AI models are temporarily unavailable. Please try again shortly. ($detail)'
-            : 'AI provider is temporarily busy. Please try again shortly. ($detail)',
+        models.length > 1
+            ? 'The primary and fallback AI models are temporarily busy. '
+                'Please try again shortly. ($detail)'
+            : 'The AI provider is temporarily busy. Please try again shortly. '
+                '($detail)',
         statusCode: lastStatus,
       );
     }

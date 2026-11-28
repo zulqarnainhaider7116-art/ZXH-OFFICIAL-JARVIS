@@ -7,6 +7,10 @@ import 'screen_automation_service.dart';
 
 enum AppPermissionType {
   microphone,
+  camera,
+  allFiles,
+  usageStats,
+  modifySystemSettings,
   sms,
   contacts,
   notifications,
@@ -54,6 +58,10 @@ class PermissionManagerService extends ChangeNotifier {
     notifyListeners();
 
     final micStatus = await Permission.microphone.isGranted;
+    final cameraStatus = await Permission.camera.isGranted;
+    final allFilesStatus = await ScreenAutomationService.instance.hasAllFilesAccess();
+    final usageStatsStatus = await ScreenAutomationService.instance.hasUsageStatsPermission();
+    final modifySettingsStatus = await ScreenAutomationService.instance.canWriteSystemSettings();
     final smsStatus = await Permission.sms.isGranted;
     final contactsStatus = await Permission.contacts.isGranted;
     final notifStatus = await Permission.notification.isGranted;
@@ -73,6 +81,37 @@ class PermissionManagerService extends ChangeNotifier {
         description: 'Enables "Hey Jarvis" wake word detection and hands-free desk mode listening.',
         icon: Icons.mic_rounded,
         isGranted: micStatus,
+      ),
+      AppPermissionInfo(
+        type: AppPermissionType.camera,
+        title: 'Camera Access',
+        description: 'Allows camera capture and visual scanning when you explicitly start those features.',
+        icon: Icons.camera_alt_outlined,
+        isGranted: cameraStatus,
+      ),
+      AppPermissionInfo(
+        type: AppPermissionType.allFiles,
+        title: 'All Files Access',
+        description: 'Allows file search, read, create, edit, and organize operations across shared storage. Android requires a separate system approval.',
+        icon: Icons.folder_open_outlined,
+        isGranted: allFilesStatus,
+        isSystemSettingsOnly: true,
+      ),
+      AppPermissionInfo(
+        type: AppPermissionType.usageStats,
+        title: 'App Usage Access',
+        description: 'Allows screen-time and most-used-app reports. Android requires a separate system approval.',
+        icon: Icons.query_stats_outlined,
+        isGranted: usageStatsStatus,
+        isSystemSettingsOnly: true,
+      ),
+      AppPermissionInfo(
+        type: AppPermissionType.modifySystemSettings,
+        title: 'Modify System Settings',
+        description: 'Allows supported system controls such as changing brightness. Android requires a separate system approval.',
+        icon: Icons.tune_rounded,
+        isGranted: modifySettingsStatus,
+        isSystemSettingsOnly: true,
       ),
       AppPermissionInfo(
         type: AppPermissionType.sms,
@@ -141,6 +180,23 @@ class PermissionManagerService extends ChangeNotifier {
         await refresh();
         return status.isGranted;
 
+      case AppPermissionType.camera:
+        final status = await Permission.camera.request();
+        await refresh();
+        return status.isGranted;
+
+      case AppPermissionType.allFiles:
+        await ScreenAutomationService.instance.openAllFilesAccessSettings();
+        return false;
+
+      case AppPermissionType.usageStats:
+        await ScreenAutomationService.instance.openUsageStatsSettings();
+        return false;
+
+      case AppPermissionType.modifySystemSettings:
+        await ScreenAutomationService.instance.openWriteSystemSettings();
+        return false;
+
       case AppPermissionType.sms:
         final status = await Permission.sms.request();
         await refresh();
@@ -178,6 +234,7 @@ class PermissionManagerService extends ChangeNotifier {
   Future<void> requestAllCorePermissions() async {
     await [
       Permission.microphone,
+      Permission.camera,
       Permission.sms,
       Permission.contacts,
       Permission.notification,

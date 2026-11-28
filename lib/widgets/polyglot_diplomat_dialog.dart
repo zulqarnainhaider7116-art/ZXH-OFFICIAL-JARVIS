@@ -19,6 +19,9 @@ class _PolyglotDiplomatDialogState extends State<PolyglotDiplomatDialog> {
 
   @override
   void dispose() {
+    if (_isListening) {
+      unawaited(VoiceService.instance.stopListening());
+    }
     _textController.dispose();
     super.dispose();
   }
@@ -28,12 +31,17 @@ class _PolyglotDiplomatDialogState extends State<PolyglotDiplomatDialog> {
     HapticFeedback.mediumImpact();
 
     VoiceService.instance.startListening(
+      continuous: false,
       manual: true,
       onResult: (text, isFinal, candidates) async {
-        setState(() => _isListening = false);
+        if (!mounted) return;
         if (text.trim().isNotEmpty) {
           _textController.text = text;
-          await _service.translate(text: text);
+          if (isFinal) await _service.translate(text: text);
+        }
+        if (isFinal) {
+          setState(() => _isListening = false);
+          await VoiceService.instance.stopListening();
         }
       },
     );

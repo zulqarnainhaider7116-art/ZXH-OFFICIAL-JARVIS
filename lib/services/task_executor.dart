@@ -251,17 +251,11 @@ class TaskExecutor extends ChangeNotifier {
       if (fullResponseBuffer.isEmpty) {
         logs.remove(agentMsg);
         _log(ChatMessage.error('AI request failed: $e'));
-      } else {
-        agentMsg.text = '${agentMsg.text}\n\n[Connection interrupted: $e]';
-        notifyListeners();
       }
     } catch (e) {
       if (fullResponseBuffer.isEmpty) {
         logs.remove(agentMsg);
         _log(ChatMessage.error('Chat error: $e'));
-      } else {
-        agentMsg.text = '${agentMsg.text}\n\n[Connection interrupted: $e]';
-        notifyListeners();
       }
     } finally {
       _chatBusy = false;

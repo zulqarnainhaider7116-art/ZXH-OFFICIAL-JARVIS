@@ -39,6 +39,24 @@ class ScreenAutomationService {
   Future<void> openAppInfoSettings() =>
       _channel.invokeMethod<void>('openAppInfoSettings');
 
+  Future<bool> hasAllFilesAccess() async =>
+      await _channel.invokeMethod<bool>('hasAllFilesAccess') ?? false;
+
+  Future<void> openAllFilesAccessSettings() =>
+      _channel.invokeMethod<void>('openAllFilesAccessSettings');
+
+  Future<bool> canWriteSystemSettings() async =>
+      await _channel.invokeMethod<bool>('canWriteSystemSettings') ?? false;
+
+  Future<void> openWriteSystemSettings() =>
+      _channel.invokeMethod<void>('openWriteSystemSettings');
+
+  Future<bool> hasUsageStatsPermission() async =>
+      await _channel.invokeMethod<bool>('hasUsageStatsPermission') ?? false;
+
+  Future<void> openUsageStatsSettings() =>
+      _channel.invokeMethod<void>('openUsageStatsSettings');
+
   Future<Size> getScreenSize() async {
     final map = await _channel
         .invokeMapMethod<String, dynamic>('getScreenSize');

@@ -152,14 +152,50 @@ class _PermissionsScreenState extends State<PermissionsScreen>
               ),
               const SizedBox(height: 20),
 
+              // Android retains control over protected permissions. The app
+              // can request runtime grants or open the relevant system page,
+              // but it cannot silently enable these privileges.
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline_rounded, color: theme.colorScheme.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Android requires your approval for each protected capability. Accessibility can read visible screen content and perform actions; SMS and notification access can expose private messages. Enable only the access you want Ms ZXH to use.',
+                          style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
               // Permissions List
               _sectionTitle('Communications & Inboxes'),
               for (final p in _service.permissions.where(
                 (p) =>
                     p.type == AppPermissionType.sms ||
-                    p.type == AppPermissionType.notificationListener ||
                     p.type == AppPermissionType.contacts ||
+                    p.type == AppPermissionType.notificationListener ||
                     p.type == AppPermissionType.notifications,
+              )) ...[
+                _permissionCard(theme, p),
+                const SizedBox(height: 10),
+              ],
+
+              const SizedBox(height: 14),
+              _sectionTitle('Device & File Access'),
+              for (final p in _service.permissions.where(
+                (p) =>
+                    p.type == AppPermissionType.camera ||
+                    p.type == AppPermissionType.allFiles ||
+                    p.type == AppPermissionType.usageStats ||
+                    p.type == AppPermissionType.modifySystemSettings,
               )) ...[
                 _permissionCard(theme, p),
                 const SizedBox(height: 10),

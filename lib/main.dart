@@ -31,8 +31,10 @@ Future<void> main() async {
   await CalendarReminderService.instance.init();
   await TodoService.instance.init();
 
+  // Live microphone capture is opt-in per app session. The user must tap
+  // START in the JARVIS HUD; never arm a microphone silently at cold launch.
   if (settings.jarvisAlwaysOn) {
-    JarvisService.instance.ensureAlwaysOnRunning();
+    await settings.setJarvisAlwaysOn(false);
   }
 
   _wireTelegram(executor, settings);

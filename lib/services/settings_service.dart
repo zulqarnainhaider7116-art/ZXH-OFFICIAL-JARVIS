@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Interaction mode of the home screen.
@@ -20,35 +21,62 @@ enum JarvisScreenStyle { arcReactor, jarvis }
 
 /// Central, observable store for all user-configurable settings.
 ///
-/// Backed by SharedPreferences. Access via [SettingsService.instance] after
-/// calling [init] once at app start.
+/// Non-sensitive preferences use SharedPreferences. Credentials use encrypted
+/// secure storage and are cached in memory after [init] completes. Access via
+/// [SettingsService.instance] after calling [init] once at app start.
 class SettingsService extends ChangeNotifier {
   SettingsService._();
   static final SettingsService instance = SettingsService._();
 
   SharedPreferences? _prefs;
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  String _apiKeyCache = '';
+  String _telegramTokenCache = '';
+  String _homeAssistantTokenCache = '';
 
   bool get isReady => _prefs != null;
 
   Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
-    // Prevent a stale hands-free preference from restarting the microphone loop.
-    if (_prefs?.getBool('jarvis_always_on') == true) {
-      await _prefs?.setBool('jarvis_always_on', false);
-    }
+    // Migrate credentials out of plain SharedPreferences into Android Keystore-
+    // backed encrypted storage. Remove plaintext only after secure write succeeds.
+    _apiKeyCache = await _migrateSecret('ai_api_key');
+    _telegramTokenCache = await _migrateSecret('telegram_token');
+    _homeAssistantTokenCache = await _migrateSecret('smart_home_ha_token');
     // Ensure system prompt is enabled so models always receive the agent action grammar
     if (_prefs?.getBool('ai_use_system_prompt') != true) {
       await _prefs?.setBool('ai_use_system_prompt', true);
     }
-    // Automatically migrate retired Gemini IDs stored on existing installs.
-    if (_prefs?.getString('ai_provider') == 'gemini') {
-      final oldModel = _prefs?.getString('ai_model') ?? '';
-      if (oldModel == 'gemini-2.0-flash' || oldModel == 'models/gemini-2.0-flash') {
-        await _prefs?.setString('ai_model', 'gemini-3.8-flash');
-      }
+    // Migrate existing installs away from the retired Gemini 2.0 model.
+    if (provider == 'gemini' &&
+        _prefs?.getString('ai_model') == 'gemini-2.0-flash') {
+      await _prefs?.setString('ai_model', 'gemini-3.8-flash');
     }
-    if (_prefs?.getBool('ai_use_system_prompt') != true) {
-      await _prefs?.setBool('ai_use_system_prompt', true);
+  }
+
+  Future<String> _migrateSecret(String key) async {
+    final legacyValue = _prefs?.getString(key) ?? '';
+    try {
+      final secureValue = await _secureStorage.read(key: key);
+      if (secureValue != null) return secureValue;
+      if (legacyValue.isEmpty) return '';
+
+      await _secureStorage.write(key: key, value: legacyValue);
+      // Delete the plaintext copy only after the encrypted write succeeds.
+      await _prefs?.remove(key);
+      return legacyValue;
+    } catch (_) {
+      // Keep startup functional on devices where Keystore access is unavailable.
+      // The legacy value is deliberately not deleted unless migration succeeds.
+      return legacyValue;
+    }
+  }
+
+  Future<void> _writeSecret(String key, String value) async {
+    if (value.isEmpty) {
+      await _secureStorage.delete(key: key);
+    } else {
+      await _secureStorage.write(key: key, value: value);
     }
   }
 
@@ -112,9 +140,11 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  String get apiKey => _prefs?.getString('ai_api_key') ?? '';
+  String get apiKey => _apiKeyCache;
   Future<void> setApiKey(String value) async {
-    await _prefs?.setString('ai_api_key', value.trim());
+    final normalized = value.trim();
+    await _writeSecret('ai_api_key', normalized);
+    _apiKeyCache = normalized;
     notifyListeners();
   }
 
@@ -127,9 +157,12 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Secondary Gemini model used only after transient failures on the primary.
-  String get fallbackModel => _prefs?.getString('ai_fallback_model') ??
+  /// Optional secondary model used when the configured primary is temporarily
+  /// unavailable. Defaults to a lightweight Gemini model for Gemini accounts.
+  String get fallbackModel =>
+      _prefs?.getString('ai_fallback_model') ??
       (provider == 'gemini' ? 'gemini-3.1-flash-lite' : '');
+
   Future<void> setFallbackModel(String value) async {
     await _prefs?.setString('ai_fallback_model', value.trim());
     notifyListeners();
@@ -188,9 +221,11 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  String get telegramToken => _prefs?.getString('telegram_token') ?? '';
+  String get telegramToken => _telegramTokenCache;
   Future<void> setTelegramToken(String value) async {
-    await _prefs?.setString('telegram_token', value.trim());
+    final normalized = value.trim();
+    await _writeSecret('telegram_token', normalized);
+    _telegramTokenCache = normalized;
     notifyListeners();
   }
 
@@ -280,7 +315,7 @@ class SettingsService extends ChangeNotifier {
 
   /// Whether to prioritize ultra-realistic neural human voices over offline TTS.
   bool get useNeuralVoice =>
-      _prefs?.getBool('jarvis_use_neural_voice') ?? false;
+      _prefs?.getBool('jarvis_use_neural_voice') ?? true;
   Future<void> setUseNeuralVoice(bool value) async {
     await _prefs?.setBool('jarvis_use_neural_voice', value);
     notifyListeners();
@@ -356,10 +391,11 @@ class SettingsService extends ChangeNotifier {
   }
 
   /// Home Assistant Long-Lived Access Token
-  String get homeAssistantToken =>
-      _prefs?.getString('smart_home_ha_token') ?? '';
+  String get homeAssistantToken => _homeAssistantTokenCache;
   Future<void> setHomeAssistantToken(String value) async {
-    await _prefs?.setString('smart_home_ha_token', value.trim());
+    final normalized = value.trim();
+    await _writeSecret('smart_home_ha_token', normalized);
+    _homeAssistantTokenCache = normalized;
     notifyListeners();
   }
 

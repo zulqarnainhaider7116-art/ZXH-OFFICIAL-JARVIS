@@ -430,7 +430,7 @@ class _JarvisHudWidgetState extends State<JarvisHudWidget>
                                         ),
                                         const SizedBox(width: 5),
                                         Text(
-                                          isAlwaysOn ? 'ALWAYS-ON: ON' : 'ALWAYS-ON',
+                                          isAlwaysOn ? 'STOP LIVE SESSION' : 'START LIVE SESSION',
                                           style: TextStyle(
                                             color: color,
                                             fontSize: 9.5,

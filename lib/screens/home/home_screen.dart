@@ -41,7 +41,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _serviceEnabled = false;
   bool _overlayActive = false;
   bool _listening = false;
-  bool _micToggleInFlight = false;
   AppMode _mode = AppMode.agent;
 
   /// True while either an agent task or a chat reply is in flight.
@@ -150,40 +149,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _toggleListening() async {
-    if (_micToggleInFlight) return;
-    _micToggleInFlight = true;
-    try {
-      if (_listening) {
-        await _voice.stopListening();
-        if (mounted) setState(() => _listening = false);
-        return;
-      }
-      final started = await _voice.startListening(
-        continuous: true,
-        manual: true,
-        onResult: (words, isFinal, candidates) {
-          if (!mounted) return;
-          final transcript = words.trim();
-          if (isFinal) {
-            if (transcript.isNotEmpty) _submit(transcript);
-          } else if (transcript.isNotEmpty) {
-            setState(() => _inputController.text = words);
-          }
-        },
-      );
-      if (!started && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Speech recognition unavailable — check microphone permission and Android Speech Services.',
-            ),
-          ),
-        );
-      }
-      if (mounted) setState(() => _listening = started);
-    } finally {
-      _micToggleInFlight = false;
+    if (_listening) {
+      await _voice.stopListening();
+      if (mounted) setState(() => _listening = false);
+      return;
     }
+
+    final started = await _voice.startListening(
+      continuous: true,
+      manual: true,
+      onResult: (words, isFinal, candidates) {
+        if (!mounted) return;
+        final transcript = words.trim();
+        if (transcript.isEmpty) return;
+        if (isFinal) {
+          _inputController.text = transcript;
+          _submit(transcript);
+        } else {
+          setState(() => _inputController.text = words);
+        }
+      },
+    );
+    if (!mounted) return;
+    if (!started) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Live voice could not start. Check microphone permission and Android Speech Services.',
+          ),
+        ),
+      );
+      setState(() => _listening = false);
+      return;
+    }
+    setState(() => _listening = true);
   }
 
   Future<void> _toggleOverlay() async {
@@ -809,7 +808,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                     const SizedBox(width: 4),
                     IconButton(
-                      tooltip: 'Voice input',
+                      tooltip: _listening ? 'STOP LIVE SESSION' : 'START LIVE SESSION',
                       onPressed: _busy ? null : _toggleListening,
                       icon: Icon(
                         _listening ? Icons.mic : Icons.mic_none_rounded,
