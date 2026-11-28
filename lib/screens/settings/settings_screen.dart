@@ -77,7 +77,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _baseUrlController,
       _apiKeyController,
       _modelController,
-      _fallbackModelController,
     ]) {
       c.removeListener(_onAiFieldChanged);
     }

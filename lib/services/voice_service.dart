@@ -313,8 +313,15 @@ class VoiceService {
     isSpeaking.value = true;
 
     try {
-      // 1. Try Ultra-Realistic Studio Neural Voice if enabled
-      if (SettingsService.instance.useNeuralVoice) {
+      final hasUrduScript = RegExp(r'[\\u0600-\\u06FF]').hasMatch(clean);
+      final hasHindiScript = RegExp(r'[\\u0900-\\u097F]').hasMatch(clean);
+
+      // Neural English voice is not suitable for Urdu/Hindi script. Use the
+      // device's matching local speech voice when those scripts are detected.
+      // 1. Try Ultra-Realistic Studio Neural Voice for Latin-script speech.
+      if (SettingsService.instance.useNeuralVoice &&
+          !hasUrduScript &&
+          !hasHindiScript) {
         try {
           final played = await EdgeTtsService.instance.speak(clean);
           if (played) {
@@ -329,6 +336,22 @@ class VoiceService {
       await initTts();
       if (!_ttsReady) {
         return;
+      }
+      // Select a matching installed system TTS locale for non-English scripts.
+      // If a locale is unavailable, retain the existing voice and continue.
+      try {
+        if (hasUrduScript) {
+          await _tts.setLanguage('ur-PK');
+        } else if (hasHindiScript) {
+          await _tts.setLanguage('hi-IN');
+        } else {
+          await _tts.setLanguage('en-GB');
+        }
+      } catch (languageError) {
+        debugPrint('[VoiceService] Requested TTS locale unavailable: $languageError');
+        try {
+          await _tts.setLanguage('en-US');
+        } catch (_) {}
       }
       try {
         _speakCompleter = Completer<void>();
