@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
-import '../models/chat_message.dart;'
+import '../models/chat_message.dart';
 import '../theme/app_theme.dart';
 
 /// Next-Generation Liquid Glass Transcript Bubble for user / agent / system / error messages.
