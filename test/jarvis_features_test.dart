@@ -87,7 +87,7 @@ void main() {
       await personality.setHumor(HumorLevel.subtle);
 
       final jarvisPrompt = personality.buildPersonaPrompt('Please help me quickly');
-      expect(jarvisPrompt, contains('ARCHETYPE: You are Jarvis'));
+      expect(jarvisPrompt, contains('ARCHETYPE: You are Ms ZXH'));
       expect(jarvisPrompt, contains('FORMALITY'));
 
       // Emotional state detection
