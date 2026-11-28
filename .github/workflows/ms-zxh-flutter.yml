@@ -99,6 +99,24 @@ jobs:
               ("_prefs?.getBool('jarvis_always_on') ?? true", "_prefs?.getBool('jarvis_always_on') ?? false"),
               ("_prefs?.getBool('jarvis_use_neural_voice') ?? true", "_prefs?.getBool('jarvis_use_neural_voice') ?? false")
           ])
+          replace('lib/screens/home/home_screen.dart', [
+              ("""      onResult: (words, isFinal, candidates) {
+        if (!mounted) return;
+        setState(() {
+          _inputController.text = words;
+          if (isFinal) _listening = false;
+        });
+      },""", """      manual: true,
+      onResult: (words, isFinal, candidates) {
+        if (!mounted) return;
+        if (isFinal) {
+          setState(() => _listening = false);
+          if (words.trim().isNotEmpty) _submit(words);
+        } else if (words.isNotEmpty) {
+          setState(() => _inputController.text = words);
+        }
+      },""")
+          ])
           replace('android/app/src/main/kotlin/com/privateagent/private_agent/MainActivity.kt', [
               ('SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 50L', 'SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 1000L'),
               ('SpeechRecognizer.ERROR_CLIENT -> 120L', 'SpeechRecognizer.ERROR_CLIENT -> 1400L'),
