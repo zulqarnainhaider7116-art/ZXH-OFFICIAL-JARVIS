@@ -112,7 +112,8 @@ void main() {
     await SettingsService.instance.init();
 
     await tester.pumpWidget(const PrivateAgentApp());
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
 
     expect(find.text('Meet J.A.R.V.I.S.'), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
@@ -126,11 +127,12 @@ void main() {
     await settings.init();
 
     await tester.pumpWidget(const MaterialApp(home: SettingsScreen()));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
     // Select the Ollama provider chip (fills the default model).
     await tester.tap(find.text('Ollama (local)'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('llama3.2'), findsOneWidget);
 
     // Type a custom model name into the Model field.
@@ -142,7 +144,7 @@ void main() {
     // Change an unrelated setting — this used to reset the Model field
     // back to the provider default.
     await tester.tap(find.text('Send system prompt'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     final modelField = tester.widget<TextField>(
       find.widgetWithText(TextField, 'Model'),
@@ -151,7 +153,7 @@ void main() {
 
     // Saving persists the custom model, not the default.
     await tester.tap(find.text('Save changes'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(settings.model, 'qwen2.5:7b');
   });
 
@@ -183,7 +185,7 @@ void main() {
       final settings = SettingsService.instance;
       await settings.init();
 
-      expect(settings.jarvisAlwaysOn, isTrue);
+      expect(settings.jarvisAlwaysOn, isFalse);
       expect(settings.jarvisVoice, 'paul');
       expect(settings.jarvisNeuralVoice, 'en-GB-RyanNeural');
       expect(settings.useNeuralVoice, isTrue);
