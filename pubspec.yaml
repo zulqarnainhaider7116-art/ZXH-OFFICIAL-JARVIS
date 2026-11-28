@@ -68,7 +68,7 @@ dependencies:
   shizuku_api: ^1.2.2
 
   # Sharing
-  share_plus: ^13.3.0
+  share_plus: ^12.0.2
 
   # Formatting
   intl: ^0.20.3
