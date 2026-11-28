@@ -440,9 +440,21 @@ class MainActivity : FlutterActivity() {
 
     private fun safeCancelAndDestroy() {
         try {
+            speechRecognizer?.cancel()
+        } catch (_: Exception) {}
+        try {
             speechRecognizer?.destroy()
         } catch (_: Exception) {}
         speechRecognizer = null
+    }
+
+    private fun getOrCreateSpeechRecognizer(): SpeechRecognizer {
+        val existing = speechRecognizer
+        if (existing != null) return existing
+        return obtainSpeechRecognizer().also {
+            it.setRecognitionListener(recognitionListener)
+            speechRecognizer = it
+        }
     }
 
     private val restartRunnable = Runnable {
@@ -460,18 +472,17 @@ class MainActivity : FlutterActivity() {
         }
 
         try {
-            safeCancelAndDestroy()
-            val recognizer = obtainSpeechRecognizer().apply {
-                setRecognitionListener(recognitionListener)
-            }
-            speechRecognizer = recognizer
+            // Reuse the same recognizer between utterances. Recreating it after every
+            // timeout/no-match causes audio-session churn and microphone flicker.
+            val recognizer = getOrCreateSpeechRecognizer()
             val intent = recognitionIntent ?: buildRecognitionIntent()
             recognizer.startListening(intent)
-            android.util.Log.i("JARVIS_VOICE", "restartRunnable: recognizer restarted cleanly")
+            android.util.Log.i("JARVIS_VOICE", "restartRunnable: existing recognizer resumed")
         } catch (e: Exception) {
             android.util.Log.e("JARVIS_VOICE", "restartRunnable failed: ${e.message}")
+            // Recreate only when the existing recognizer cannot be restarted.
             safeCancelAndDestroy()
-            scheduleRestart(150L)
+            scheduleRestart(350L)
         }
     }
 
@@ -529,15 +540,15 @@ class MainActivity : FlutterActivity() {
                 return
             }
 
-            // For all timeouts, silence, client hiccups, busy signals, audio glitches:
-            // Destroy and re-arm cleanly so listening never stops!
-            safeCancelAndDestroy()
+            // Keep the recognizer alive for ordinary silence/no-match/timeouts.
+            // Only a permission denial is terminal; restart failures trigger a one-time
+            // recreation in restartRunnable.
             val delay = when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
-                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 1000L
+                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 350L
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
-                SpeechRecognizer.ERROR_CLIENT -> 1400L
-                else -> 250L
+                SpeechRecognizer.ERROR_CLIENT -> 900L
+                else -> 500L
             }
             scheduleRestart(delay)
         }
@@ -633,11 +644,7 @@ class MainActivity : FlutterActivity() {
         isRestartPending = false
         mainHandler.post {
             try {
-                safeCancelAndDestroy()
-                val recognizer = obtainSpeechRecognizer().apply {
-                    setRecognitionListener(recognitionListener)
-                }
-                speechRecognizer = recognizer
+                val recognizer = getOrCreateSpeechRecognizer()
                 val intent = buildRecognitionIntent()
                 recognitionIntent = intent
                 recognizer.startListening(intent)
@@ -664,6 +671,17 @@ class MainActivity : FlutterActivity() {
     private fun buildRecognitionIntent(): Intent {
         return Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            // Android 14+ language detection/switching: allow Urdu and English.
+            // Roman Urdu is Urdu speech; its Latin-script rendering depends on the
+            // installed recognition provider and cannot be guaranteed by Android.
+            if (Build.VERSION.SDK_INT >= 34) {
+                putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true)
+                putExtra("android.speech.extra.ENABLE_LANGUAGE_SWITCH", true)
+                putStringArrayListExtra(
+                    "android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES",
+                    arrayListOf("ur-PK", "en-PK", "en-US", "en-GB")
+                )
+            }
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
