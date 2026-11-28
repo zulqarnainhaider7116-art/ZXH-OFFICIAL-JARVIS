@@ -534,9 +534,9 @@ class MainActivity : FlutterActivity() {
             safeCancelAndDestroy()
             val delay = when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
-                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 50L
+                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 1000L
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
-                SpeechRecognizer.ERROR_CLIENT -> 120L
+                SpeechRecognizer.ERROR_CLIENT -> 1400L
                 else -> 250L
             }
             scheduleRestart(delay)
@@ -560,7 +560,7 @@ class MainActivity : FlutterActivity() {
             }
 
             if (isContinuousListening) {
-                scheduleRestart(50L)
+                scheduleRestart(700L)
             } else {
                 mainHandler.post {
                     speechChannel?.invokeMethod("onSpeechStatus", "notListening")
@@ -604,7 +604,7 @@ class MainActivity : FlutterActivity() {
 
         override fun onEndOfSegmentedSession() {
             if (isContinuousListening) {
-                scheduleRestart(50L)
+                scheduleRestart(700L)
             }
         }
 

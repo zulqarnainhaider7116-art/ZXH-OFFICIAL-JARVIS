@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:intl/intl.dart';
 
-import '../models/chat_message.dart';
+import 'package:url_launcher/url_launcher.dart';\n\nimport '../models/chat_message.dart';
 import '../theme/app_theme.dart';
 
 /// Next-Generation Liquid Glass Transcript Bubble for user / agent / system / error messages.
@@ -89,7 +89,14 @@ class ChatBubble extends StatelessWidget {
               : MarkdownBody(
                   data: message.text,
                   selectable: true,
-                  styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                  onTapLink: (text, href, title) async {
+          if (href == null) return;
+          final uri = Uri.tryParse(href);
+          if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+        },
+        styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
                     p: theme.textTheme.bodyMedium?.copyWith(height: 1.4, fontSize: 14),
                     code: theme.textTheme.bodySmall?.copyWith(
                       fontFamily: 'monospace',
