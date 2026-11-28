@@ -897,7 +897,11 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
     }
 
     String buffer = '';
-    await for (final chunk in res.stream.transform(utf8.decoder)) {
+    // Also bound idle time after HTTP headers arrive; otherwise a provider
+    // that opens but never streams data can leave Chat mode busy indefinitely.
+    await for (final chunk in res.stream
+        .transform(utf8.decoder)
+        .timeout(const Duration(seconds: 60))) {
       buffer += chunk;
       while (buffer.contains('\n')) {
         final newlineIndex = buffer.indexOf('\n');
