@@ -156,12 +156,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     final started = await _voice.startListening(
       continuous: false,
+      manual: true,
       onResult: (words, isFinal, candidates) {
         if (!mounted) return;
-        setState(() {
-          _inputController.text = words;
-          if (isFinal) _listening = false;
-        });
+        if (isFinal) {
+          setState(() => _listening = false);
+          if (words.trim().isNotEmpty) _submit(words);
+        } else if (words.isNotEmpty) {
+          setState(() => _inputController.text = words);
+        }
       },
     );
     if (!started && mounted) {
