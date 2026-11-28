@@ -85,7 +85,7 @@ jobs:
           replace('android/app/src/main/kotlin/com/privateagent/private_agent/MainActivity.kt', [
               ('SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 50L', 'SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 1000L'),
               ('SpeechRecognizer.ERROR_CLIENT -> 120L', 'SpeechRecognizer.ERROR_CLIENT -> 1400L'),
-              'scheduleRestart(50L)', 'scheduleRestart(700L)'
+              ('scheduleRestart(50L)', 'scheduleRestart(700L)')
           ])
           replace('lib/widgets/chat_bubble.dart', [
               ("import '../models/chat_message.dart';", "import 'package:url_launcher/url_launcher.dart';\\n\\nimport '../models/chat_message.dart';"),
