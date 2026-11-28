@@ -40,6 +40,9 @@ jobs:
           replace('android/gradle/wrapper/gradle-wrapper.properties', [
               ('gradle-9.1.0', 'gradle-9.3.1')
           ])
+          replace('android/settings.gradle.kts', [
+              ('id(\"com.android.application\") version \"9.0.1\"', 'id(\"com.android.application\") version \"9.1.1\"')
+          ])
           replace('android/app/src/main/AndroidManifest.xml', [
               ('android:label="JARVIS"', 'android:label="Ms ZXH"')
           ])
