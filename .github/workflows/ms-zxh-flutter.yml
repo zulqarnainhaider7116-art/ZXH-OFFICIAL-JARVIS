@@ -56,16 +56,7 @@ jobs:
           ])
           p = Path('README.md')
           original = p.read_text()
-          p.write_text("""# MS ZXH — ZXH OFFICIAL
-
-**Powered by ZXH OFFICIAL**  
-**Developer: ZULQARNAIN X HAIDER**
-
-This project rebuilds the Android assistant as **Ms ZXH**, using the upstream Flutter Jarvis project as its technical foundation. The upstream source and its MIT license are retained; original author attribution remains in the source documentation.
-
----
-
-""" + original)
+          p.write_text("# MS ZXH - ZXH OFFICIAL\n\n**Powered by ZXH OFFICIAL**\n\n**Developer: ZULQARNAIN X HAIDER**\n\n" + original)
           PY
           git add -A
           git -c user.name="ZXH OFFICIAL Bot" -c user.email="actions@users.noreply.github.com" commit -m "Rebuild Ms ZXH on Flutter Jarvis engine"
