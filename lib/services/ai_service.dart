@@ -835,11 +835,22 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
       },
     };
 
+    final isGemini3 = settings.provider == 'gemini' &&
+        settings.model.startsWith('gemini-3.');
     final body = jsonEncode({
       'model': settings.model,
       'messages': messages,
-      'max_tokens': settings.maxTokens,
-      'temperature': settings.temperature,
+      // Gemini 3.x counts thinking tokens inside max_tokens. Give it a
+      // usable response budget instead of the app's small 2048-token default.
+      'max_tokens': isGemini3 && settings.maxTokens < 8192
+          ? 8192
+          : settings.maxTokens,
+      // Google recommends leaving sampling temperature at its model default
+      // for Gemini 3.6 and newer.
+      if (!isGemini3) 'temperature': settings.temperature,
+      if (settings.provider == 'gemini' &&
+          settings.model == 'gemini-3.8-flash')
+        'reasoning_effort': 'low',
       'stream': true,
     });
 
@@ -859,6 +870,26 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
 
     if (res.statusCode != 200) {
       final resBody = await res.stream.bytesToString();
+      // Retry transient provider overloads once through the non-streaming
+      // completion path. This keeps a temporary 503 from immediately ending chat.
+      if ([429, 500, 502, 503, 504].contains(res.statusCode)) {
+        await Future.delayed(const Duration(milliseconds: 900));
+        try {
+          final fallback = await chat(message: message, history: history);
+          if (fallback.trim().isNotEmpty) {
+            yield fallback;
+            return;
+          }
+        } catch (fallbackError) {
+          final snippet = resBody.length > 220
+              ? '${resBody.substring(0, 220)}…'
+              : resBody;
+          throw AiException(
+            'Streaming HTTP ${res.statusCode}; retry failed: $fallbackError. ${snippet}',
+            statusCode: res.statusCode,
+          );
+        }
+      }
       final snippet = resBody.length > 300
           ? '${resBody.substring(0, 300)}…'
           : resBody;
@@ -1293,11 +1324,18 @@ The user is viewing an article or screen on their device and requested an execut
       },
     };
 
+    final isGemini3 = settings.provider == 'gemini' &&
+        settings.model.startsWith('gemini-3.');
     final body = jsonEncode({
       'model': settings.model,
       'messages': messages,
-      'max_tokens': settings.maxTokens,
-      'temperature': settings.temperature,
+      'max_tokens': isGemini3 && settings.maxTokens < 8192
+          ? 8192
+          : settings.maxTokens,
+      if (!isGemini3) 'temperature': settings.temperature,
+      if (settings.provider == 'gemini' &&
+          settings.model == 'gemini-3.8-flash')
+        'reasoning_effort': 'low',
       'stream': false,
     });
 
