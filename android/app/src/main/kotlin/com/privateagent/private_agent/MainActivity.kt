@@ -471,7 +471,7 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             android.util.Log.e("JARVIS_VOICE", "restartRunnable failed: ${e.message}")
             safeCancelAndDestroy()
-            scheduleRestart(1000L)
+            scheduleRestart(150L)
         }
     }
 
@@ -534,10 +534,10 @@ class MainActivity : FlutterActivity() {
             safeCancelAndDestroy()
             val delay = when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
-                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 900L
+                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 50L
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
-                SpeechRecognizer.ERROR_CLIENT -> 1400L
-                else -> 1200L
+                SpeechRecognizer.ERROR_CLIENT -> 120L
+                else -> 250L
             }
             scheduleRestart(delay)
         }
@@ -560,7 +560,7 @@ class MainActivity : FlutterActivity() {
             }
 
             if (isContinuousListening) {
-                scheduleRestart(700L)
+                scheduleRestart(50L)
             } else {
                 mainHandler.post {
                     speechChannel?.invokeMethod("onSpeechStatus", "notListening")
@@ -604,7 +604,7 @@ class MainActivity : FlutterActivity() {
 
         override fun onEndOfSegmentedSession() {
             if (isContinuousListening) {
-                scheduleRestart(700L)
+                scheduleRestart(50L)
             }
         }
 
@@ -949,13 +949,6 @@ class MainActivity : FlutterActivity() {
                                 it.release()
                             }
                             mediaPlayer = android.media.MediaPlayer().apply {
-                                setAudioAttributes(
-                                    android.media.AudioAttributes.Builder()
-                                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-                                        .build()
-                                )
-                                setVolume(1.0f, 1.0f)
                                 setDataSource(path)
                                 setOnPreparedListener { start() }
                                 setOnCompletionListener {
